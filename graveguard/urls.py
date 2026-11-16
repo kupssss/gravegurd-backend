@@ -1,0 +1,32 @@
+from django.urls import path
+from django.conf import settings
+from django.conf.urls.static import static
+from . import views
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("how-it-works/", views.how_it_works, name="how-it-works"),
+    path("about-the-project/", views.about_the_project, name="about-the-project"),
+    path("about-us/", views.about_us, name="about-us"),
+    path("admin-login/", views.admin_login, name="admin-login"),
+    path("admin-homepage/", views.admin_homepage, name="admin-homepage"),
+    path("admin-analytics/", views.admin_analytics, name="admin-analytics"),
+    path("admin-payments/", views.admin_payments, name="admin-payments"),
+    path("admin-vacancy/", views.admin_vacancy, name="admin-vacancy"),
+
+
+    path("admin-admins/", views.admin_admins, name="admin-admins"),
+    path("admin-admins/<int:admin_id>/delete/", views.admin_delete_admin, name="admin-delete-admin"),
+    path("admin-logs/", views.admin_logs, name="admin-logs"),
+    path("admin-graves/", views.admin_graves, name="admin-graves"),
+    path("admin-graves/<int:record_id>/delete/", views.admin_grave_delete, name="admin-grave-delete"),
+
+
+
+    
+    path("admin-logout/", views.admin_logout, name="admin-logout"), 
+]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

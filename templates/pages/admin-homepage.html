@@ -1,0 +1,426 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | GraveGuard | Manila South Cemetery</title>
+    <meta name="description" content="Administrator dashboard for Manila South Cemetery records office.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="{% static 'images/logo.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'images/logo.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/admin-homepage.css' %}">
+</head>
+<body>
+
+<div class="app-shell">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+        <a href="{% url 'admin-homepage' %}" class="sidebar-brand">
+            <div class="brand-mark">
+                <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+            </div>
+            <div class="brand-text">
+                <span class="brand-title">Manila South</span>
+                <span class="brand-sub">CEMETERY</span>
+            </div>
+        </a>
+
+        <div class="sidebar-staff">
+            <div class="staff-avatar">
+                {% if admin %}{{ admin.first_name|slice:":1" }}{{ admin.last_name|slice:":1" }}{% else %}GU{% endif %}
+            </div>
+            <div class="staff-info">
+                <span class="staff-role">{% if admin %}{{ admin.get_role_display }}{% else %}Guest{% endif %}</span>
+                <span class="staff-name">{% if admin %}{{ admin.full_name }}{% else %}Not signed in{% endif %}</span>
+            </div>
+            <span class="staff-status" title="Signed in"></span>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="sidebar-nav-label">MAIN</div>
+
+            <a href="{% url 'admin-homepage' %}" class="sidebar-link active">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 11l9-8 9 8M5 9v11h5v-7h4v7h5V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Overview</span>
+            </a>
+
+            <a href="{% url 'admin-analytics' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Analytics</span>
+            </a>
+
+            <a href="{% url 'admin-payments' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="6" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M3 10h18M7 15h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Payments</span>
+            </a>
+
+            <a href="{% url 'admin-vacancy' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 9l9-6 9 6v11a1 1 0 01-1 1H4a1 1 0 01-1-1V9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 21V12h6v9" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                </svg>
+                <span>Vacancy</span>
+            </a>
+
+            <div class="sidebar-nav-label">RECORDS</div>
+
+            <a href="{% url 'admin-graves' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Graves</span>
+            </a>
+
+            <a href="#" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="9" cy="8" r="3.5" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M2 21c0-3.5 3-5.5 7-5.5s7 2 7 5.5M17 11a3.5 3.5 0 100-7M22 21c0-3-1.5-4.5-4-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Clusters</span>
+            </a>
+
+            <div class="sidebar-nav-label">ADMINISTRATION</div>
+
+            <a href="{% url 'admin-admins' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M4 21c0-4 3.5-6 8-6s8 2 8 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Admins</span>
+            </a>
+
+            <a href="{% url 'admin-logs' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Logs</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-foot">
+            <a href="{% url 'home' %}" class="sidebar-back">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Public site
+            </a>
+            <a href="{% url 'admin-logout' %}" class="sidebar-signout">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Sign out
+            </a>
+        </div>
+    </aside>
+
+    <!-- MAIN -->
+    <div class="main-area">
+
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="topbar-left">
+                    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+                        <span></span><span></span><span></span>
+                    </button>
+                    <div class="topbar-path">
+                        <span class="path-muted">Records Office</span>
+                        <span class="path-sep">/</span>
+                        <span class="path-current">Overview</span>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <span class="topbar-date" id="topbarDate"></span>
+                    <span class="topbar-sep">|</span>
+                    <span class="topbar-time" id="topbarTime"></span>
+                </div>
+            </div>
+        </header>
+
+        <main class="page">
+
+            <!-- Page head -->
+            <div class="page-head">
+                <div class="page-head-left">
+                    <span class="page-eyebrow">RECORDS OFFICE · DASHBOARD</span>
+                    <h1 class="page-title">
+                        {% if admin %}
+                            Welcome back, <em>{{ admin.first_name }}.</em>
+                        {% else %}
+                            Welcome to the <em>records office.</em>
+                        {% endif %}
+                    </h1>
+                    <p class="page-desc">
+                        Here is what's happening at Manila South Cemetery today.
+                        Every entry here is real, kept in trust, and signed by a hand.
+                    </p>
+                </div>
+                <div class="page-head-actions">
+                    <a href="{% url 'admin-graves' %}" class="btn-outline">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        View Graves
+                    </a>
+                    <a href="{% url 'admin-graves' %}" class="btn-primary">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                        New Record
+                    </a>
+                </div>
+            </div>
+
+            <!-- KPI row -->
+            <div class="kpi-grid">
+                <div class="kpi">
+                    <div class="kpi-label">Recorded Graves</div>
+                    <div class="kpi-value">{{ total_graves|default:"0" }}</div>
+                    <div class="kpi-foot">
+                        <span class="kpi-delta">occupied or reserved plots</span>
+                        <span class="kpi-meta">MemorialRecord</span>
+                    </div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label">Pending Verifications</div>
+                    <div class="kpi-value">{{ pending_verifications|default:"0" }}</div>
+                    <div class="kpi-foot">
+                        {% if pending_verifications %}
+                            <span class="kpi-delta warn">needs review</span>
+                            <span class="kpi-meta">unverified records</span>
+                        {% else %}
+                            <span class="kpi-delta positive">all caught up</span>
+                            <span class="kpi-meta">nothing to review</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label">Payments Received (YTD)</div>
+                    <div class="kpi-value">₱{{ payments_this_year|default:"0" }}</div>
+                    <div class="kpi-foot">
+                        {% if payments_this_year %}
+                            <span class="kpi-delta positive">collected</span>
+                            <span class="kpi-meta">Jan 1 – today</span>
+                        {% else %}
+                            <span class="kpi-delta">no transactions</span>
+                            <span class="kpi-meta">this calendar year</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label">Available Plots</div>
+                    <div class="kpi-value">{{ available_plots|default:"0" }}</div>
+                    <div class="kpi-foot">
+                        <span class="kpi-delta">across {{ total_clusters|default:"0" }} clusters</span>
+                        <span class="kpi-meta">vacant plots</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Two columns -->
+            <div class="two-col">
+
+                <!-- LEFT: combined feed of everything in AdminLog -->
+                <div class="panel">
+                    <header class="panel-head">
+                        <div>
+                            <span class="panel-eyebrow">RECENT ACTIVITY</span>
+                            <h2 class="panel-title">Latest entries in the ledger</h2>
+                        </div>
+                        {% if recent_feed %}
+                        <a href="{% url 'admin-logs' %}" class="panel-link">View all</a>
+                        {% endif %}
+                    </header>
+
+                    {% if recent_feed %}
+                    <ul class="activity">
+                        {% for entry in recent_feed %}
+                        <li class="activity-item">
+                            <div class="activity-mark {{ entry.kind }}">{{ entry.mark }}</div>
+                            <div class="activity-body">
+                                <div class="activity-title">{{ entry.title }}</div>
+                                <div class="activity-meta">{{ entry.meta }}</div>
+                            </div>
+                            <div class="activity-time">{{ entry.time|date:"M d" }}</div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <div class="empty-state">
+                        <div class="empty-mark">!</div>
+                        <h3>No activity yet.</h3>
+                        <p>
+                            When administrators sign in or memorial records are added,
+                            entries will appear here one at a time.
+                        </p>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- RIGHT: quick actions + notice -->
+                <div class="panel-stack">
+
+                    <div class="panel">
+                        <header class="panel-head">
+                            <div>
+                                <span class="panel-eyebrow">QUICK ACTIONS</span>
+                                <h2 class="panel-title">Common tasks</h2>
+                            </div>
+                        </header>
+                        <div class="quick-actions">
+                            <a href="{% url 'admin-graves' %}" class="qa">
+                                <span class="qa-icon">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                        <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                    </svg>
+                                </span>
+                                <div>
+                                    <strong>Add a memorial record</strong>
+                                    <span>Plot, deceased, lease</span>
+                                </div>
+                            </a>
+                            <a href="{% url 'admin-graves' %}" class="qa">
+                                <span class="qa-icon">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                        <path d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                    </svg>
+                                </span>
+                                <div>
+                                    <strong>Search a record</strong>
+                                    <span>By name or plot key</span>
+                                </div>
+                            </a>
+                            <a href="{% url 'admin-logs' %}" class="qa">
+                                <span class="qa-icon">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                        <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                    </svg>
+                                </span>
+                                <div>
+                                    <strong>View activity logs</strong>
+                                    <span>Sign in, add, remove</span>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Lease renewal notice (replaces the old Records Office Notice) -->
+                    <div class="notice-card notice-warn">
+                        <div class="notice-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 8v4l3 3M12 21a9 9 0 100-18 9 9 0 000 18z"
+                                      stroke="currentColor" stroke-width="1.8"
+                                      stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <div class="notice-body">
+                            <span class="notice-label">LEASE RENEWALS</span>
+                            <p>
+                                <strong>{{ renewals_due|default:"0" }}</strong> lease{{ renewals_due|pluralize }} expire
+                                in the next 30 days. Families should be contacted before the
+                                renewal window closes.
+                            </p>
+                            <a href="{% url 'admin-payments' %}" class="notice-link">Review renewals &rarr;</a>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- Vacancy snapshot -->
+            <div class="panel">
+                <header class="panel-head">
+                    <div>
+                        <span class="panel-eyebrow">VACANCY SNAPSHOT</span>
+                        <h2 class="panel-title">Available plots by cluster</h2>
+                    </div>
+                    {% if vacancy_snapshot %}
+                    <a href="{% url 'admin-vacancy' %}" class="panel-link">Manage vacancy</a>
+                    {% endif %}
+                </header>
+
+                {% if vacancy_snapshot %}
+                <div class="vacancy-summary">
+                    <div class="vs-stat">
+                        <span class="vs-num">{{ total_available }}</span>
+                        <span class="vs-lbl">available</span>
+                    </div>
+                    <div class="vs-stat">
+                        <span class="vs-num">{{ total_occupied }}</span>
+                        <span class="vs-lbl">occupied</span>
+                    </div>
+                    <div class="vs-stat">
+                        <span class="vs-num">{{ total_plots }}</span>
+                        <span class="vs-lbl">total plots</span>
+                    </div>
+                    <div class="vs-stat vs-stat-accent">
+                        <span class="vs-num">{{ overall_pct }}%</span>
+                        <span class="vs-lbl">overall occupancy</span>
+                    </div>
+                </div>
+
+                <div class="vacancy-grid">
+    {% for cluster in vacancy_snapshot %}
+    <div class="vacancy-cluster">
+        <div class="vc-head">
+            <span class="vc-num">{{ cluster.name }}</span>
+            <span class="vc-pct">{{ cluster.pct }}%</span>
+        </div>
+        <div class="vc-bar">
+            <spanstyle="width: {{ cluster.occupied_pct }}%"></span>
+        </div>
+        <div class="vc-detail">
+            <span>{{ cluster.available }} available</span>
+            <span>{{ cluster.total }} total</span>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+                {% else %}
+                <div class="empty-state">
+                    <div class="empty-mark">!</div>
+                    <h3>No clusters recorded yet.</h3>
+                    <p>
+                        Once the cemetery's cluster records are imported, a live
+                        vacancy snapshot will appear here, cluster by cluster,
+                        column by column.
+                    </p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Page footer note -->
+            <div class="page-foot">
+                <div class="foot-line"></div>
+                <p class="foot-note">
+                    Every entry in this ledger is signed by a hand. Every change is logged.
+                    Records are held in trust for the families of Manila South Cemetery.
+                </p>
+            </div>
+
+        </main>
+
+    </div>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+</div>
+
+<script src="{% static 'js/admin-homepage.js' %}"></script>
+</body>
+</html>

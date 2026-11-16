@@ -1,0 +1,633 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manila South Cemetery | GraveGuard</title>
+    <meta name="description" content="A capstone project by 4th year BSIT students of E.A.R.I.S.T. Manila. An intelligent cemetery management information system for Manila South Cemetery.">
+    <link rel="icon" type="image/png" href="{% static 'images/logo.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'images/logo.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/home.css' %}">
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+    <div class="container topbar-inner">
+        <div class="topbar-left">
+            <span class="topbar-dot"></span>
+            <span>Est. 1903 · Makati City, Metro Manila</span>
+        </div>
+        <div class="topbar-right">
+            <span>Open Daily · 6:00 AM to 8:00 PM</span>
+            <span class="topbar-sep">|</span>
+            <span>+63 (2) 8888 1234</span>
+        </div>
+    </div>
+</div>
+
+<!-- NAVBAR -->
+<header class="navbar" id="navbar">
+    <div class="container navbar-inner">
+        <a href="{% url 'home' %}" class="brand">
+            <div class="brand-mark">
+                <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+            </div>
+            <div class="brand-text">
+                <span class="brand-title">Manila South</span>
+                <span class="brand-sub">CEMETERY</span>
+            </div>
+        </a>
+
+        <nav class="nav-links" id="navLinks">
+            <a href="{% url 'home' %}" class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">Home</a>
+            <a href="{% url 'how-it-works' %}" class="nav-link {% if request.resolver_match.url_name == 'how-it-works' %}active{% endif %}">How It Works</a>
+
+            <div class="nav-dropdown">
+                <button class="nav-link nav-dropdown-toggle {% if request.resolver_match.url_name == 'about-us' or request.resolver_match.url_name == 'about-the-project' %}active{% endif %}" type="button">
+                    More
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                        <path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+                <div class="nav-dropdown-menu">
+                    <a href="{% url 'about-us' %}" class="{% if request.resolver_match.url_name == 'about-us' %}active-sub{% endif %}">About Us</a>
+                    <a href="{% url 'about-the-project' %}" class="{% if request.resolver_match.url_name == 'about-the-project' %}active-sub{% endif %}">About the Project</a>
+                </div>
+            </div>
+
+            <a href="#" class="btn-download">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 3v12M7 11l5 5 5-5M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Download App
+            </a>
+
+            <a href="{% url 'admin-login' %}" class="btn-admin {% if request.resolver_match.url_name == 'admin-login' %}active-admin{% endif %}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                Admin
+            </a>
+        </nav>
+
+        <button class="nav-toggle" id="navToggle" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+        </button>
+    </div>
+</header>
+
+<!-- HERO -->
+<section class="hero" id="home">
+    <div class="hero-bg">
+        <img src="{% static 'images/banner.png' %}" alt=""
+             onerror="this.style.display='none';">
+    </div>
+    <div class="hero-overlay"></div>
+    <div class="hero-pattern"></div>
+
+    <div class="container hero-inner">
+        <div class="hero-badge">
+            <span class="hero-badge-line"></span>
+            <span>A CAPSTONE PROJECT · E.A.R.I.S.T. MANILA</span>
+            <span class="hero-badge-line"></span>
+        </div>
+
+        <h1 class="hero-title">
+            Honoring Memory,<br>
+            <em>Preserving Heritage.</em>
+        </h1>
+
+        <p class="hero-sub">
+            For over a century, Manila South Cemetery has been the resting place of presidents,
+            artists, and revolutionaries. <strong>GraveGuard</strong> is an intelligent cemetery
+            management system designed to help families find every name, every story, every stone.
+        </p>
+
+        <div class="hero-actions">
+            <a href="#" class="btn btn-primary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 3v12M7 11l5 5 5-5M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Download the App
+            </a>
+            <a href="#notables" class="btn btn-ghost">
+                Discover Notable Graves
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="section how-it-works" id="how-it-works">
+    <div class="container">
+        <div class="section-head">
+            <span class="section-eyebrow">HOW IT WORKS</span>
+            <h2 class="section-title">Finding a grave, made <em>simple.</em></h2>
+            <p class="section-desc">
+                Three steps stand between you and the resting place of someone you are looking for.
+                No queues, no guesswork, no asking strangers.
+            </p>
+        </div>
+
+        <div class="steps">
+            <div class="step">
+                <div class="step-number">01</div>
+                <div class="step-icon">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                        <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/>
+                        <path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <h3>Search by Name</h3>
+                <p>Type the name of the person you are looking for, or browse by cluster and column if you are not sure.</p>
+            </div>
+
+            <div class="step-connector" aria-hidden="true"></div>
+
+            <div class="step">
+                <div class="step-number">02</div>
+                <div class="step-icon">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                        <path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                        <path d="M9 3v15M15 6v15" stroke="currentColor" stroke-width="1.8"/>
+                    </svg>
+                </div>
+                <h3>Get the Exact Plot</h3>
+                <p>We show you the cluster, column, and precise plot number, plus a map view you can zoom into.</p>
+            </div>
+
+            <div class="step-connector" aria-hidden="true"></div>
+
+            <div class="step">
+                <div class="step-number">03</div>
+                <div class="step-icon">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" stroke="currentColor" stroke-width="1.8"/>
+                        <circle cx="12" cy="9" r="2.5" stroke="currentColor" stroke-width="1.8"/>
+                    </svg>
+                </div>
+                <h3>Visit with Confidence</h3>
+                <p>Follow the route we give you. When you arrive, the exact spot is waiting, with dignity and quiet.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ABOUT / BACKGROUND OF THE STUDY -->
+<section class="section about" id="about">
+    <div class="container about-grid">
+        <div class="about-visual">
+            <div class="about-frame">
+                <img src="{% static 'images/about.png' %}" alt="Manila South Cemetery"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('about-frame-fallback');">
+            </div>
+            <div class="about-caption">
+                <span class="about-caption-mark">"</span>
+                <p>A cemetery is not a city of the dead, it is a city of memory.</p>
+            </div>
+        </div>
+
+        <div class="about-copy">
+            <span class="section-eyebrow">BACKGROUND OF THE STUDY</span>
+            <h2 class="section-title left">Modernizing <em>memorial park</em> administration.</h2>
+
+            <p>
+                Memorial parks worldwide are beginning to adopt web based management
+                platforms with interactive visualization and forecasting, moving from
+                manual operations toward data driven planning. Many memorial parks in
+                the Philippines, however, still depend on traditional ledger based
+                billing and manual record keeping.
+            </p>
+
+            <p>
+                Manila South Cemetery is one of the largest and most historically
+                significant memorial parks in the National Capital Region. Administrators
+                manage operations using static 2D maps, disconnected spreadsheets, and
+                fragmented billing ledgers. This creates operational bottlenecks,
+                especially during peak visitation periods such as Undas, when spatial
+                congestion and navigation challenges overwhelm staff. The lack of a
+                synchronized payment tracking system also leads to misplaced burial
+                coordinates and revenue loss.
+            </p>
+
+            <p>
+                Existing management solutions do not address the specific needs of
+                highly congested public cemeteries in the Philippines. Standard GIS
+                and financial software have not been adapted for the complex spatial
+                requirements and dynamic revenue lifecycles of local memorial parks.
+                No system currently integrates <strong>2.5D spatial mapping</strong>
+                with <strong>predictive payment analytics</strong> to forecast
+                maintenance defaults, despite the critical need for localized
+                financial oversight.
+            </p>
+
+            <p>
+                <strong>GRAVEGUARD</strong> is the proposed Intelligent Cemetery
+                Management Information System that addresses these gaps: reducing
+                navigational difficulties for visitors, minimizing administrative
+                workloads for record reconciliation, and providing transparent
+                financial tracking through proactive revenue forecasting. This study
+                lays the groundwork for modernizing memorial park administration in
+                the Philippines.
+            </p>
+
+            <p class="about-question">
+                <em>How can an intelligent cemetery management information system,
+                integrating 2.5D spatial mapping and predictive payment analytics,
+                improve the operational efficiency of Manila South Cemetery?</em>
+            </p>
+
+            <div class="about-highlights">
+                <div class="about-highlight">
+                    <div class="about-highlight-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                            <path d="M9 3v15M15 6v15" stroke="currentColor" stroke-width="1.8"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <strong>2.5D Spatial Mapping</strong>
+                        <span>a navigable view of plots and structures</span>
+                    </div>
+                </div>
+                <div class="about-highlight">
+                    <div class="about-highlight-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <strong>Predictive Analytics</strong>
+                        <span>forecasting delays and missed payments</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- NOTABLE GRAVES -->
+<section class="section notables" id="notables">
+    <div class="container">
+        <div class="section-head">
+            <span class="section-eyebrow">NOTABLE GRAVES</span>
+            <h2 class="section-title">Those who <em>shaped</em> a nation.</h2>
+            <p class="section-desc">
+                Public figures buried at Manila South Cemetery: presidents, artists,
+                revolutionaries, and the people whose work still echoes today.
+            </p>
+        </div>
+
+        <div class="notables-grid">
+            <article class="notable-card">
+                <div class="notable-photo">
+                    <img src="{% static 'images/notable_1.jpg' %}" alt="Elpidio Quirino"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('photo-fallback');">
+                    <span class="notable-tag">PRESIDENT</span>
+                </div>
+                <div class="notable-body">
+                    <h3>Elpidio Quirino</h3>
+                    <span class="notable-years">1890 to 1956</span>
+                    <p>6th President of the Philippines</p>
+                </div>
+            </article>
+
+            <article class="notable-card">
+                <div class="notable-photo">
+                    <img src="{% static 'images/notable_2.jpg' %}" alt="Lope K. Santos"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('photo-fallback');">
+                    <span class="notable-tag">WRITER</span>
+                </div>
+                <div class="notable-body">
+                    <h3>Lope K. Santos</h3>
+                    <span class="notable-years">1879 to 1963</span>
+                    <p>Novelist · Father of Filipino Grammar</p>
+                </div>
+            </article>
+
+            <article class="notable-card">
+                <div class="notable-photo">
+                    <img src="{% static 'images/notable_3.jpg' %}" alt="Lucrecia Kasilag"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('photo-fallback');">
+                    <span class="notable-tag">NATIONAL ARTIST</span>
+                </div>
+                <div class="notable-body">
+                    <h3>Lucrecia Kasilag</h3>
+                    <span class="notable-years">1918 to 2008</span>
+                    <p>National Artist for Music</p>
+                </div>
+            </article>
+
+            <article class="notable-card">
+                <div class="notable-photo">
+                    <img src="{% static 'images/notable_4.jpg' %}" alt="Espiridiona Bonifacio"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('photo-fallback');">
+                    <span class="notable-tag">REVOLUTIONARY</span>
+                </div>
+                <div class="notable-body">
+                    <h3>Espiridiona Bonifacio</h3>
+                    <span class="notable-years">1875 to 1956</span>
+                    <p>Sister of Andres Bonifacio</p>
+                </div>
+            </article>
+
+            <article class="notable-card">
+                <div class="notable-photo">
+                    <img src="{% static 'images/notable_5.jpg' %}" alt="Ramon Bagatsing"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('photo-fallback');">
+                    <span class="notable-tag">PUBLIC SERVANT</span>
+                </div>
+                <div class="notable-body">
+                    <h3>Ramon Bagatsing</h3>
+                    <span class="notable-years">1916 to 2006</span>
+                    <p>Longest serving Mayor of Manila</p>
+                </div>
+            </article>
+
+            <article class="notable-card">
+                <div class="notable-photo">
+                    <img src="{% static 'images/notable_6.jpg' %}" alt="Paraluman"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('photo-fallback');">
+                    <span class="notable-tag">ACTRESS</span>
+                </div>
+                <div class="notable-body">
+                    <h3>Paraluman</h3>
+                    <span class="notable-years">1923 to 2009</span>
+                    <p>Actress of the 1950s</p>
+                </div>
+            </article>
+        </div>
+    </div>
+</section>
+
+<!-- UPCOMING EVENTS -->
+<section class="section events" id="events">
+    <div class="container">
+        <div class="section-head">
+            <span class="section-eyebrow">UPCOMING EVENTS</span>
+            <h2 class="section-title">Mark your <em>calendar.</em></h2>
+        </div>
+
+        <div class="events-list">
+            <article class="event-row">
+                <div class="event-date">
+                    <span class="event-day">01</span>
+                    <span class="event-month">NOV</span>
+                </div>
+                <div class="event-info">
+                    <h3>All Saints Day Mass</h3>
+                    <p>Main Chapel · 6:00 AM</p>
+                </div>
+                <div class="event-arrow">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+            </article>
+
+            <article class="event-row">
+                <div class="event-date">
+                    <span class="event-day">02</span>
+                    <span class="event-month">NOV</span>
+                </div>
+                <div class="event-info">
+                    <h3>All Souls Day Vigil</h3>
+                    <p>North Grounds · 5:00 PM</p>
+                </div>
+                <div class="event-arrow">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+            </article>
+
+            <article class="event-row">
+                <div class="event-date">
+                    <span class="event-day">15</span>
+                    <span class="event-month">NOV</span>
+                </div>
+                <div class="event-info">
+                    <h3>Heritage Walking Tour</h3>
+                    <p>Gate 2 · 9:00 AM</p>
+                </div>
+                <div class="event-arrow">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+            </article>
+        </div>
+    </div>
+</section>
+
+<!-- PLAN YOUR VISIT -->
+<section class="section visit" id="visit">
+    <div class="container">
+        <div class="visit-card">
+            <div class="visit-copy">
+                <span class="section-eyebrow light">PLAN YOUR VISIT</span>
+                <h2 class="section-title light left">Everything you need<br><em>before you arrive.</em></h2>
+                <p class="visit-desc">
+                    Visiting hours, directions, contact: everything you need to make your
+                    visit respectful, quiet, and unhurried.
+                </p>
+            </div>
+
+            <div class="visit-grid">
+                <div class="visit-item">
+                    <div class="visit-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
+                            <path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h4>Visiting Hours</h4>
+                        <p>Daily · 6:00 AM to 8:00 PM</p>
+                    </div>
+                </div>
+
+                <div class="visit-item">
+                    <div class="visit-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" stroke="currentColor" stroke-width="1.8"/>
+                            <circle cx="12" cy="9" r="2.5" stroke="currentColor" stroke-width="1.8"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h4>Location</h4>
+                        <p>Makati City, Metro Manila</p>
+                    </div>
+                </div>
+
+                <div class="visit-item">
+                    <div class="visit-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                            <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.13.96.36 1.9.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0122 16.92z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h4>Contact</h4>
+                        <p>+63 (2) 8888 1234</p>
+                    </div>
+                </div>
+
+                <div class="visit-item">
+                    <div class="visit-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                            <rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/>
+                            <path d="M3 12h18M7 6v12M17 6v12" stroke="currentColor" stroke-width="1.8"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h4>Getting Here</h4>
+                        <p>LRT 1 Quirino · Jeep to South Gate</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ABOUT US -->
+<section class="section about-us" id="about-us">
+    <div class="container about-us-grid">
+        <div>
+            <span class="section-eyebrow">ABOUT US</span>
+            <h2 class="section-title left">A capstone project,<br><em>by three students.</em></h2>
+            <p>
+                GraveGuard is a capstone project developed by three fourth year BS Information
+                Technology students of the Eulogio "Amang" Rodriguez Institute of Science
+                and Technology (E.A.R.I.S.T.) Manila.
+            </p>
+            <p>
+                The project is being developed in partial fulfillment of the requirements
+                for the degree of Bachelor of Science in Information Technology, in
+                coordination with the administration of Manila South Cemetery.
+            </p>
+        </div>
+        <div class="about-us-values">
+            <div class="value-item">
+                <span class="value-mark">•</span>
+                <div>
+                    <strong>Dignity first.</strong>
+                    <p>Every record represents a life. We treat it that way.</p>
+                </div>
+            </div>
+            <div class="value-item">
+                <span class="value-mark">•</span>
+                <div>
+                    <strong>Accuracy always.</strong>
+                    <p>Records are verified. When we are unsure, we say so.</p>
+                </div>
+            </div>
+            <div class="value-item">
+                <span class="value-mark">•</span>
+                <div>
+                    <strong>For the families.</strong>
+                    <p>Built for the people who visit, not for profit or praise.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ABOUT THE PROJECT -->
+<section class="section about-project" id="about-project">
+    <div class="container about-project-inner">
+        <span class="section-eyebrow light">ABOUT THE PROJECT</span>
+        <h2 class="section-title light center">
+            A quiet project, in a <em>noisy world.</em>
+        </h2>
+        <p class="about-project-desc">
+            GraveGuard began as a simple question: <em>why is it so hard to find someone in a cemetery?</em>
+            The answer, we found, was that no one had ever bothered to build the tool. So we did.
+            It is a capstone project, built with the guidance of our advisers and with the records
+            of the cemetery held in trust.
+        </p>
+
+        <div class="about-project-stats">
+            <div>
+                <div class="ap-stat-value">3</div>
+                <div class="ap-stat-label">Student Researchers</div>
+            </div>
+            <div>
+                <div class="ap-stat-value">1</div>
+                <div class="ap-stat-label">Partner Institution</div>
+            </div>
+            <div>
+                <div class="ap-stat-value">2</div>
+                <div class="ap-stat-label">Semesters of Work</div>
+            </div>
+            <div>
+                <div class="ap-stat-value">100%</div>
+                <div class="ap-stat-label">Academic Purpose</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA -->
+<section class="cta">
+    <div class="container cta-inner">
+        <h2>Looking for a grave?<br><em>Start with the app.</em></h2>
+        <a href="#" class="btn btn-primary btn-large">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M12 3v12M7 11l5 5 5-5M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Download the App
+        </a>
+    </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+    <div class="container footer-grid">
+        <div class="footer-brand">
+            <div class="brand">
+                <div class="brand-mark">
+                    <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+                </div>
+                <div class="brand-text">
+                    <span class="brand-title">Manila South</span>
+                    <span class="brand-sub">CEMETERY</span>
+                </div>
+            </div>
+            <p>A capstone project by three fourth year BSIT students of E.A.R.I.S.T. Manila, developed in coordination with Manila South Cemetery.</p>
+        </div>
+
+        <div class="footer-col">
+            <h4>Navigate</h4>
+            <a href="#home">Home</a>
+            <a href="#how-it-works">How It Works</a>
+            <a href="#about">About</a>
+            <a href="#notables">Notable Graves</a>
+        </div>
+
+        <div class="footer-col">
+            <h4>Contact</h4>
+            <p>Makati City, Metro Manila</p>
+        </div>
+    </div>
+
+    <div class="footer-bottom">
+        <div class="container footer-bottom-inner">
+            <span>© 2026 GraveGuard</span>
+            <span>E.A.R.I.S.T. Manila · Capstone Project</span>
+        </div>
+    </div>
+</footer>
+
+<script src="{% static 'js/home.js' %}"></script>
+</body>
+</html>

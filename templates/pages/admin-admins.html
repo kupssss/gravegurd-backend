@@ -1,0 +1,313 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administrators | GraveGuard | Manila South Cemetery</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="{% static 'images/logo.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/admin-homepage.css' %}">
+    <link rel="stylesheet" href="{% static 'css/admin-admins.css' %}">
+</head>
+<body>
+
+<div class="app-shell">
+
+    <aside class="sidebar" id="sidebar">
+        <a href="{% url 'admin-homepage' %}" class="sidebar-brand">
+            <div class="brand-mark">
+                <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+            </div>
+            <div class="brand-text">
+                <span class="brand-title">Manila South</span>
+                <span class="brand-sub">CEMETERY</span>
+            </div>
+        </a>
+
+        <div class="sidebar-staff">
+            <div class="staff-avatar">
+                {% if admin %}{{ admin.first_name|slice:":1" }}{{ admin.last_name|slice:":1" }}{% else %}GU{% endif %}
+            </div>
+            <div class="staff-info">
+                <span class="staff-role">{% if admin %}{{ admin.get_role_display }}{% else %}Guest{% endif %}</span>
+                <span class="staff-name">{% if admin %}{{ admin.full_name }}{% else %}Not signed in{% endif %}</span>
+            </div>
+            <span class="staff-status" title="Signed in"></span>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="sidebar-nav-label">MAIN</div>
+
+            <a href="{% url 'admin-homepage' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 11l9-8 9 8M5 9v11h5v-7h4v7h5V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Overview</span>
+            </a>
+            <a href="{% url 'admin-analytics' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Analytics</span>
+            </a>
+            <a href="{% url 'admin-payments' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="6" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M3 10h18M7 15h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Payments</span>
+            </a>
+            <a href="{% url 'admin-vacancy' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 9l9-6 9 6v11a1 1 0 01-1 1H4a1 1 0 01-1-1V9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 21V12h6v9" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                </svg>
+                <span>Vacancy</span>
+            </a>
+
+            <div class="sidebar-nav-label">RECORDS</div>
+            <a href="#" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Graves</span>
+            </a>
+            <a href="#" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="9" cy="8" r="3.5" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M2 21c0-3.5 3-5.5 7-5.5s7 2 7 5.5M17 11a3.5 3.5 0 100-7M22 21c0-3-1.5-4.5-4-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Clusters</span>
+            </a>
+
+            <div class="sidebar-nav-label">ADMINISTRATION</div>
+            <a href="{% url 'admin-admins' %}" class="sidebar-link active">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M4 21c0-4 3.5-6 8-6s8 2 8 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Admins</span>
+            </a>
+            <a href="{% url 'admin-logs' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Logs</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-foot">
+            <a href="{% url 'home' %}" class="sidebar-back">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Public site
+            </a>
+            <a href="{% url 'admin-logout' %}" class="sidebar-signout">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Sign out
+            </a>
+        </div>
+    </aside>
+
+    <div class="main-area">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="topbar-left">
+                    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+                        <span></span><span></span><span></span>
+                    </button>
+                    <div class="topbar-path">
+                        <span class="path-muted">Records Office</span>
+                        <span class="path-sep">/</span>
+                        <span class="path-current">Administrators</span>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <span class="topbar-date" id="topbarDate"></span>
+                    <span class="topbar-sep">|</span>
+                    <span class="topbar-time" id="topbarTime"></span>
+                </div>
+            </div>
+        </header>
+
+        <main class="page">
+
+            {% if unauthorized %}
+            <div class="unauthorized">
+                <span class="unauthorized-mark">!</span>
+                <div>
+                    <h2>You are not authorized.</h2>
+                    <p>
+                        This section is restricted to administrators. Your account
+                        ({{ admin.get_role_display }}) does not have access.
+                        Ask an administrator if you believe you should have access.
+                    </p>
+                    <a href="{% url 'admin-homepage' %}" class="btn-back">Back to Dashboard</a>
+                </div>
+            </div>
+
+            {% else %}
+
+            <div class="page-head">
+                <div class="page-head-left">
+                    <span class="page-eyebrow">ADMINISTRATION</span>
+                    <h1 class="page-title">The <em>administrators.</em></h1>
+                    <p class="page-desc">
+                        Every account that can sign in to the records office.
+                        New accounts can only be added by an existing administrator.
+                    </p>
+                </div>
+                <div class="page-head-actions">
+                    <button type="button" class="btn-primary" id="openModal">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                        Add Administrator
+                    </button>
+                </div>
+            </div>
+
+            {% if error %}
+            <div class="form-error">
+                <strong>Could not add administrator.</strong>
+                <p>{{ error }}</p>
+            </div>
+            {% endif %}
+
+            {% if success %}
+            <div class="form-success">
+                <strong>Done.</strong>
+                <p>{{ success }}</p>
+            </div>
+            {% endif %}
+
+            <div class="panel">
+                <header class="panel-head">
+                    <div>
+                        <span class="panel-eyebrow">ACCOUNTS</span>
+                        <h2 class="panel-title">All administrators</h2>
+                    </div>
+                </header>
+
+                {% if admins %}
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Username</th>
+                                <th>Full Name</th>
+                                <th>Role</th>
+                                <th>Created</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for a in admins %}
+                            <tr>
+                                <td class="col-id">{{ a.id }}</td>
+                                <td class="col-username">{{ a.username }}</td>
+                                <td class="col-name">{{ a.full_name }}</td>
+                                <td class="col-role">
+                                    <span class="role-tag role-{{ a.role }}">{{ a.get_role_display }}</span>
+                                </td>
+                                <td class="col-date">{{ a.created_at|date:"M d, Y" }}</td>
+                                <td class="col-actions">
+                                    {% if a.id != admin.id %}
+                                    <form method="post" action="{% url 'admin-delete-admin' a.id %}" class="inline-form" onsubmit="return confirm('Remove {{ a.full_name }}? This cannot be undone.');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn-remove">Remove</button>
+                                    </form>
+                                    {% else %}
+                                    <span class="btn-disabled">You</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <div class="empty-mark">§</div>
+                    <h3>No administrator accounts yet.</h3>
+                    <p>Use the Add Administrator button to create the first account.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            {% endif %}
+
+        </main>
+    </div>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+</div>
+
+<!-- ============ MODAL: ADD ADMINISTRATOR ============ -->
+{% if not unauthorized %}
+<div class="modal-overlay" id="adminModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <header class="modal-head">
+            <span class="modal-eyebrow">NEW ADMINISTRATOR</span>
+            <h2 class="modal-title" id="modalTitle">Add to the records office</h2>
+            <button type="button" class="modal-close" id="closeModal" aria-label="Close">×</button>
+        </header>
+
+        <form class="modal-form" method="post" action="{% url 'admin-admins' %}">
+            {% csrf_token %}
+
+            <div class="modal-field-row">
+                <div class="field">
+                    <label for="first_name">First name</label>
+                    <input type="text" id="first_name" name="first_name" required>
+                </div>
+                <div class="field">
+                    <label for="last_name">Last name</label>
+                    <input type="text" id="last_name" name="last_name" required>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+            </div>
+
+            <div class="field">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" autocomplete="new-password" minlength="6" required>
+                <span class="field-hint">Minimum 6 characters. Stored hashed.</span>
+            </div>
+
+            <div class="field">
+                <label for="role">Role</label>
+                <select id="role" name="role" required>
+                    <option value="admin">Administrator</option>
+                    <option value="staff">Records Staff</option>
+                    <option value="viewer">Read Only</option>
+                </select>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" id="cancelModal">Cancel</button>
+                <button type="submit" class="btn-primary">Create Account</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<script src="{% static 'js/admin-homepage.js' %}"></script>
+<script src="{% static 'js/admin-admins.js' %}"></script>
+</body>
+</html>

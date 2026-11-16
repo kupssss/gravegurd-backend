@@ -1,0 +1,375 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>How It Works | GraveGuard — Manila South Cemetery</title>
+    <meta name="description" content="How the GraveGuard system works. A capstone project by three fourth year BSIT students of E.A.R.I.S.T. Manila.">
+    <meta name="robots" content="index, follow">
+    <link rel="icon" type="image/png" href="{% static 'images/logo.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'images/logo.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/how-it-works.css' %}">
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+    <div class="container topbar-inner">
+        <div class="topbar-left">
+            <span class="topbar-dot"></span>
+            <span>Est. 1903 · Makati City, Metro Manila</span>
+        </div>
+        <div class="topbar-right">
+            <span>Open Daily · 6:00 AM to 8:00 PM</span>
+            <span class="topbar-sep">|</span>
+            <span>+63 (2) 8888 1234</span>
+        </div>
+    </div>
+</div>
+
+<!-- NAVBAR -->
+<header class="navbar" id="navbar">
+    <div class="container navbar-inner">
+        <a href="{% url 'home' %}" class="brand">
+            <div class="brand-mark">
+                <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+            </div>
+            <div class="brand-text">
+                <span class="brand-title">Manila South</span>
+                <span class="brand-sub">CEMETERY</span>
+            </div>
+        </a>
+
+        <nav class="nav-links" id="navLinks">
+            <a href="{% url 'home' %}" class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">Home</a>
+            <a href="{% url 'how-it-works' %}" class="nav-link {% if request.resolver_match.url_name == 'how-it-works' %}active{% endif %}">How It Works</a>
+
+            <div class="nav-dropdown">
+                <button class="nav-link nav-dropdown-toggle {% if request.resolver_match.url_name == 'about-us' or request.resolver_match.url_name == 'about-the-project' %}active{% endif %}" type="button">
+                    More
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                        <path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+                <div class="nav-dropdown-menu">
+                    <a href="{% url 'about-us' %}" class="{% if request.resolver_match.url_name == 'about-us' %}active-sub{% endif %}">About Us</a>
+                    <a href="{% url 'about-the-project' %}" class="{% if request.resolver_match.url_name == 'about-the-project' %}active-sub{% endif %}">About the Project</a>
+                </div>
+            </div>
+
+            <a href="#" class="btn-download">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 3v12M7 11l5 5 5-5M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Download App
+            </a>
+
+            <a href="{% url 'admin-login' %}" class="btn-admin {% if request.resolver_match.url_name == 'admin-login' %}active-admin{% endif %}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                Admin
+            </a>
+        </nav>
+
+        <button class="nav-toggle" id="navToggle" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+        </button>
+    </div>
+</header>
+
+<!-- OPENING -->
+<section class="opening">
+    <div class="container opening-inner">
+        <div class="opening-eyebrow">
+            <span class="line"></span>
+            <span>HOW IT WORKS</span>
+            <span class="line"></span>
+        </div>
+
+        <h1 class="opening-title">
+            A system built to <em>find one name</em><br>
+            among thousands of stones.
+        </h1>
+
+        <p class="opening-lede">
+            GraveGuard is the working output of a capstone study. It is a web and mobile system
+            designed around a single, concrete problem: how to help a family find the
+            resting place of someone they are looking for, using the records that the
+            cemetery already keeps.
+        </p>
+
+        <p class="opening-body">
+            This page walks you through how the system actually works, from the moment
+            a visitor opens the public site to the moment a grave is found, and from the
+            moment an administrator opens the records office to the moment a record is
+            verified. Every step below is drawn from the design of the project itself.
+        </p>
+    </div>
+</section>
+
+<!-- THE PUBLIC FLOW -->
+<section class="flow">
+    <div class="container">
+        <div class="flow-head">
+            <span class="section-eyebrow">PART ONE · THE PUBLIC SIDE</span>
+            <h2 class="section-title">For the family, in <em>three steps.</em></h2>
+            <p class="flow-desc">
+                A visitor to the public site can find a grave without needing an account,
+                a password, or a payment. The three steps below describe what happens when
+                they search, what the system does behind the scenes, and what they walk away with.
+            </p>
+        </div>
+
+        <div class="step-block">
+            <div class="step-num">01</div>
+            <div class="step-body">
+                <h3>Search by name</h3>
+                <p>
+                    The visitor types the name of the person they are looking for into a
+                    single search field. The system matches the name against the cemetery
+                    records, including near spellings, alternate surnames, and known
+                    variations that appear across historical ledgers.
+                </p>
+                <ul class="step-details">
+                    <li>Search is by full name, surname, or partial match.</li>
+                    <li>Results are ranked by closeness to the search term.</li>
+                    <li>If the name is not found, the system suggests nearby entries.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step-divider" aria-hidden="true"></div>
+
+        <div class="step-block">
+            <div class="step-num">02</div>
+            <div class="step-body">
+                <h3>Read the plot details</h3>
+                <p>
+                    When a match is found, the system returns the cluster, the column, and
+                    the plot number, plus a small map view showing where the plot sits
+                    within that cluster. Everything the visitor needs to walk to the grave
+                    is on a single page.
+                </p>
+                <ul class="step-details">
+                    <li>The plot address is shown in full: cluster, column, plot.</li>
+                    <li>A 2.5D map view places the plot in its surrounding row.</li>
+                    <li>Biographical notes appear when a record has them.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="step-divider" aria-hidden="true"></div>
+
+        <div class="step-block">
+            <div class="step-num">03</div>
+            <div class="step-body">
+                <h3>Visit with confidence</h3>
+                <p>
+                    The visitor copies the plot address or opens the map view on their
+                    phone, and follows the route to the grave. There is no need to ask
+                    at the gate, no need to queue at the office, and no need to guess
+                    which row a grave is on.
+                </p>
+                <ul class="step-details">
+                    <li>The plot address stays visible while walking the grounds.</li>
+                    <li>The map view can be opened at any point during the visit.</li>
+                    <li>The visit remains quiet, unhurried, and private.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- THE ADMIN FLOW -->
+<section class="admin-flow">
+    <div class="container">
+        <div class="flow-head">
+            <span class="section-eyebrow light">PART TWO · THE RECORDS SIDE</span>
+            <h2 class="section-title light">For the records office, <em>in four steps.</em></h2>
+            <p class="flow-desc light">
+                The system is not only a public search tool. It is also a working records
+                office for the cemetery administrators. The four steps below describe what
+                happens when a record is entered, verified, and maintained.
+            </p>
+        </div>
+
+        <div class="admin-step-grid">
+
+            <article class="admin-step">
+                <div class="admin-step-num">01</div>
+                <h3>Sign in to the records office</h3>
+                <p>
+                    Administrators sign in with the credentials issued by the cemetery.
+                    Every record change is attributed to the account that made it, and
+                    every sign in is logged with a timestamp.
+                </p>
+            </article>
+
+            <article class="admin-step">
+                <div class="admin-step-num">02</div>
+                <h3>Enter or update a record</h3>
+                <p>
+                    Records are entered into the system by hand, one entry at a time.
+                    Each entry captures the name, the plot address, the burial date,
+                    the biographical notes if any, and the payment history where applicable.
+                </p>
+            </article>
+
+            <article class="admin-step">
+                <div class="admin-step-num">03</div>
+                <h3>Verify before publishing</h3>
+                <p>
+                    A record is never published to the public site on the same day it is
+                    entered. It is checked by a second administrator against the physical
+                    ledger, and only then is it marked as verified and made visible.
+                </p>
+            </article>
+
+            <article class="admin-step">
+                <div class="admin-step-num">04</div>
+                <h3>Maintain and reconcile</h3>
+                <p>
+                    Payments, renewals, and plot transfers are logged as part of the same
+                    record, so the financial history of a plot and the burial history of
+                    a grave are kept together in one place.
+                </p>
+            </article>
+
+        </div>
+    </div>
+</section>
+
+<!-- WHAT THE SYSTEM DOES NOT DO -->
+<section class="nots">
+    <div class="container">
+        <div class="flow-head">
+            <span class="section-eyebrow">WHAT THE SYSTEM DOES NOT DO</span>
+            <h2 class="section-title">Four things <em>this project is not.</em></h2>
+            <p class="flow-desc">
+                Every project has edges. These are the edges of this one.
+            </p>
+        </div>
+
+        <div class="not-grid">
+
+            <div class="not-item">
+                <span class="not-mark">✕</span>
+                <div>
+                    <h4>Not a replacement for the cemetery office.</h4>
+                    <p>
+                        The system organizes and presents the records the cemetery already
+                        keeps. It does not replace the office that maintains them.
+                    </p>
+                </div>
+            </div>
+
+            <div class="not-item">
+                <span class="not-mark">✕</span>
+                <div>
+                    <h4>Not a genealogy database.</h4>
+                    <p>
+                        The system indexes graves. It does not build family trees, does not
+                        collect relatives, and does not store information about the living.
+                    </p>
+                </div>
+            </div>
+
+            <div class="not-item">
+                <span class="not-mark">✕</span>
+                <div>
+                    <h4>Not a payment gateway.</h4>
+                    <p>
+                        Payments are logged, not processed. No money moves through this
+                        system. Payment records are for the cemetery's internal accounting.
+                    </p>
+                </div>
+            </div>
+
+            <div class="not-item">
+                <span class="not-mark">✕</span>
+                <div>
+                    <h4>Not finished.</h4>
+                    <p>
+                        This is a capstone project. It is built in partial fulfillment of
+                        a degree requirement, not deployed as a commercial product. Its
+                        scope is defined by the study, not by a market.
+                    </p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</section>
+
+<!-- CLOSING -->
+<section class="closing">
+    <div class="container closing-inner">
+        <p class="closing-quote">
+            "A cemetery is a public good.<br>
+            <em>It should be indexed like one.</em>"
+        </p>
+        <div class="closing-actions">
+            <a href="{% url 'home' %}" class="btn btn-primary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 12l9-9 9 9M5 10v10h14V10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Back to Home
+            </a>
+            <a href="{% url 'about-the-project' %}" class="btn btn-ghost">
+                About the Project
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+    <div class="container footer-grid">
+        <div class="footer-brand">
+            <div class="brand">
+                <div class="brand-mark">
+                    <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+                </div>
+                <div class="brand-text">
+                    <span class="brand-title">Manila South</span>
+                    <span class="brand-sub">CEMETERY</span>
+                </div>
+            </div>
+            <p>A capstone project by three fourth year BSIT students of E.A.R.I.S.T. Manila, developed in coordination with Manila South Cemetery.</p>
+        </div>
+
+        <div class="footer-col">
+            <h4>Navigate</h4>
+            <a href="{% url 'home' %}">Home</a>
+            <a href="{% url 'how-it-works' %}">How It Works</a>
+            <a href="{% url 'about-us' %}">About Us</a>
+            <a href="{% url 'about-the-project' %}">About the Project</a>
+        </div>
+
+        <div class="footer-col">
+            <h4>Contact</h4>
+            <p>Makati City, Metro Manila</p>
+        </div>
+    </div>
+
+    <div class="footer-bottom">
+        <div class="container footer-bottom-inner">
+            <span>© 2026 GraveGuard</span>
+            <span>E.A.R.I.S.T. Manila · Capstone Project</span>
+        </div>
+    </div>
+</footer>
+
+<script src="{% static 'js/how-it-works.js' %}"></script>
+</body>
+</html>
