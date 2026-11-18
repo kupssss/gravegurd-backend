@@ -1,0 +1,476 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Download the App | GraveGuard</title>
+    <meta name="description" content="Download GraveGuard for Android. Find any grave in Manila South Cemetery with 2.5D mapping and predictive analytics.">
+    <link rel="icon" type="image/png" href="{% static 'images/logo.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'images/logo.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/download.css' %}">
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+    <div class="container topbar-inner">
+        <div class="topbar-left">
+            <span class="topbar-dot"></span>
+            <span>Est. 1903 · Makati City, Metro Manila</span>
+        </div>
+        <div class="topbar-right">
+            <span>Open Daily · 6:00 AM to 8:00 PM</span>
+            <span class="topbar-sep">|</span>
+            <span>+63 (2) 8888 1234</span>
+        </div>
+    </div>
+</div>
+
+<!-- NAVBAR -->
+<header class="navbar" id="navbar">
+    <div class="container navbar-inner">
+        <a href="{% url 'home' %}" class="brand">
+            <div class="brand-mark">
+                <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+            </div>
+            <div class="brand-text">
+                <span class="brand-title">Manila South</span>
+                <span class="brand-sub">CEMETERY</span>
+            </div>
+        </a>
+
+        <nav class="nav-links" id="navLinks">
+            <a href="{% url 'home' %}" class="nav-link">Home</a>
+            <a href="{% url 'how-it-works' %}" class="nav-link">How It Works</a>
+            <a href="{% url 'about-us' %}" class="nav-link">About Us</a>
+            <a href="{% url 'about-the-project' %}" class="nav-link">About the Project</a>
+
+            <a href="{% url 'download' %}" class="btn-download active">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 3v12M7 11l5 5 5-5M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Download App
+            </a>
+
+            <a href="{% url 'admin-login' %}" class="btn-admin">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                Admin
+            </a>
+        </nav>
+
+        <button class="nav-toggle" id="navToggle" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+        </button>
+    </div>
+</header>
+
+<!-- HERO -->
+<section class="dl-hero">
+    <div class="container dl-hero-grid">
+        <div class="dl-hero-copy">
+            <div class="dl-eyebrow">
+                <span class="dl-eyebrow-line"></span>
+                <span>GRAVEGUARD FOR ANDROID</span>
+                <span class="dl-eyebrow-line"></span>
+            </div>
+
+            <h1 class="dl-title">
+                Every name.<br>
+                Every stone.<br>
+                <em>In your pocket.</em>
+            </h1>
+
+            <p class="dl-sub">
+                GraveGuard brings <strong>2.5D spatial mapping</strong> and <strong>predictive
+                payment analytics</strong> to Manila South Cemetery. Find any grave, plan a
+                visit, and never ask a stranger for directions again.
+            </p>
+
+            <div class="dl-meta">
+                <div class="dl-meta-item">
+                    <span class="dl-meta-label">Version</span>
+                    <span class="dl-meta-value">1.0.0</span>
+                </div>
+                <div class="dl-meta-item">
+                    <span class="dl-meta-label">Size</span>
+                    <span class="dl-meta-value">~28 MB</span>
+                </div>
+                <div class="dl-meta-item">
+                    <span class="dl-meta-label">Requires</span>
+                    <span class="dl-meta-value">Android 8.0+</span>
+                </div>
+            </div>
+
+            <a href="{% url 'download-apk' %}" class="btn-apk" download>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 3v12M7 11l5 5 5-5M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="btn-apk-meta">
+                    <small>DOWNLOAD APK</small>
+                    <span>Install GraveGuard</span>
+                </span>
+            </a>
+
+            <div class="dl-checks">
+                <span class="dl-check">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                        <path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Free for families
+                </span>
+                <span class="dl-check">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                        <path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    No account required
+                </span>
+                <span class="dl-check">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                    </svg>
+                    Verified records only
+                </span>
+            </div>
+        </div>
+
+        <div class="dl-phones">
+            <div class="dl-phone dl-phone-1">
+                <img src="{% static 'images/app-preview-1.png' %}" alt="Search screen"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('dl-phone-fallback'); this.parentNode.innerHTML='<span>SEARCH<br>SCREEN</span>';">
+            </div>
+            <div class="dl-phone dl-phone-2">
+                <img src="{% static 'images/app-preview-2.png' %}" alt="Grave details"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('dl-phone-fallback'); this.parentNode.innerHTML='<span>PLOT<br>DETAILS</span>';">
+            </div>
+            <div class="dl-phone dl-phone-3">
+                <img src="{% static 'images/app-preview-3.png' %}" alt="Map view"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('dl-phone-fallback'); this.parentNode.innerHTML='<span>MAP<br>VIEW</span>';">
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- INSTALL STEPS -->
+<section class="section install">
+    <div class="container">
+        <div class="section-head">
+            <span class="section-eyebrow">HOW TO INSTALL</span>
+            <h2 class="section-title">Three taps, <em>then you're in.</em></h2>
+            <p class="section-desc">
+                GraveGuard is distributed as an APK file, not through the Play Store.
+                This means you install it manually, which takes about thirty seconds.
+            </p>
+        </div>
+
+        <div class="install-steps">
+            <div class="install-card">
+                <div class="install-num">01</div>
+                <div class="install-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 3v12M7 11l5 5 5-5M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <h3>Download the APK</h3>
+                <p>Tap the button above. Your browser will ask you to confirm the download. Save the file to your phone.</p>
+            </div>
+
+            <div class="install-card">
+                <div class="install-num">02</div>
+                <div class="install-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                        <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <h3>Allow Install</h3>
+                <p>When prompted, tap <strong>Settings</strong> and enable <strong>"Install from unknown sources"</strong> for your browser or file manager.</p>
+            </div>
+
+            <div class="install-card">
+                <div class="install-num">03</div>
+                <div class="install-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <h3>Open &amp; Explore</h3>
+                <p>Tap <strong>Install</strong>, wait for it to finish, then open GraveGuard and start searching for a name.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- REQUIREMENTS + QR -->
+<section class="section reqs">
+    <div class="container reqs-grid">
+        <div class="reqs-card">
+            <h3>System requirements</h3>
+            <p>GraveGuard is designed to run on most phones released after 2019.</p>
+            <ul class="req-list">
+                <li>
+                    <span class="req-check">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <strong>Android 8.0 (Oreo) or higher</strong>
+                        <span>Works on both phones and tablets</span>
+                    </div>
+                </li>
+                <li>
+                    <span class="req-check">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <strong>2 GB RAM minimum</strong>
+                        <span>4 GB recommended for smooth map rendering</span>
+                    </div>
+                </li>
+                <li>
+                    <span class="req-check">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <strong>100 MB free storage</strong>
+                        <span>Includes map tiles and grave records</span>
+                    </div>
+                </li>
+                <li>
+                    <span class="req-check">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <strong>Internet connection</strong>
+                        <span>Required for search; map view works offline</span>
+                    </div>
+                </li>
+            </ul>
+        </div>
+
+        <div class="qr-card">
+            <h3>Scan to download</h3>
+            <p>Point your phone's camera at this QR code to download GraveGuard directly.</p>
+            <div class="qr-frame">
+                <div id="qrFrame" class="qr-render"></div>
+            </div>
+            <small>Points to the APK · ~28 MB</small>
+        </div>
+    </div>
+</section>
+
+<!-- SCREENSHOTS -->
+<section class="section shots">
+    <div class="container">
+        <div class="section-head">
+            <span class="section-eyebrow">INSIDE THE APP</span>
+            <h2 class="section-title">A quiet interface, <em>built for one purpose.</em></h2>
+        </div>
+
+        <div class="shots-grid">
+            <div>
+                <div class="shot">
+                    <img src="{% static 'images/app-preview-1.png' %}" alt="Search screen"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('shot-fallback'); this.parentNode.innerHTML='<span>SEARCH SCREEN</span>';">
+                </div>
+                <div class="shot-caption">Search by name, cluster, or column</div>
+            </div>
+
+            <div>
+                <div class="shot">
+                    <img src="{% static 'images/app-preview-2.png' %}" alt="Grave details"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('shot-fallback'); this.parentNode.innerHTML='<span>PLOT DETAILS</span>';">
+                </div>
+                <div class="shot-caption">Exact plot, column, and cluster</div>
+            </div>
+
+            <div>
+                <div class="shot">
+                    <img src="{% static 'images/app-preview-3.png' %}" alt="Map view"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('shot-fallback'); this.parentNode.innerHTML='<span>MAP VIEW</span>';">
+                </div>
+                <div class="shot-caption">Zoomable 2.5D map of the grounds</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- FAQ -->
+<section class="section faq">
+    <div class="container">
+        <div class="section-head">
+            <span class="section-eyebrow">FREQUENTLY ASKED</span>
+            <h2 class="section-title">Questions we <em>often hear.</em></h2>
+        </div>
+
+        <div class="faq-list">
+            <div class="faq-item">
+                <button class="faq-q" type="button">
+                    <span>Why isn't GraveGuard on the Play Store?</span>
+                    <span class="faq-icon">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                </button>
+                <div class="faq-a">
+                    <div class="faq-a-inner">
+                        GraveGuard is a <strong>capstone project</strong>, not a commercial product. Publishing to the Play Store requires a developer account and ongoing review costs. Distributing the APK directly keeps the project free and independent.
+                    </div>
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-q" type="button">
+                    <span>Is it safe to install an APK from an unknown source?</span>
+                    <span class="faq-icon">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                </button>
+                <div class="faq-a">
+                    <div class="faq-a-inner">
+                        In general, be cautious with APKs from unknown websites. In this case, the APK is provided <strong>directly by the project developers</strong> at E.A.R.I.S.T. Manila and is not modified by any third party. You can verify the file size (~28 MB) before installing.
+                    </div>
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-q" type="button">
+                    <span>Does it work offline?</span>
+                    <span class="faq-icon">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                </button>
+                <div class="faq-a">
+                    <div class="faq-a-inner">
+                        <strong>Partially.</strong> Once a grave is found, its exact location and map tile are saved locally. After that, you can navigate to it without an internet connection. Searching for new graves requires connectivity.
+                    </div>
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-q" type="button">
+                    <span>Will this come to iOS?</span>
+                    <span class="faq-icon">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                </button>
+                <div class="faq-a">
+                    <div class="faq-a-inner">
+                        Not in this version. The current project scope targets Android, which is the dominant mobile platform in the Philippines. An iOS build is a potential future extension but is not currently planned.
+                    </div>
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-q" type="button">
+                    <span>How do I report a wrong record?</span>
+                    <span class="faq-icon">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                </button>
+                <div class="faq-a">
+                    <div class="faq-a-inner">
+                        Every record detail screen has a <strong>"Report an issue"</strong> link at the bottom. You can also email the cemetery administration directly. All reports are reviewed manually.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA -->
+<section class="dl-cta">
+    <div class="container dl-cta-inner">
+        <h2>Ready to find<br>someone <em>you miss?</em></h2>
+        <a href="{% url 'download-apk' %}" class="btn-apk" download>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <path d="M12 3v12M7 11l5 5 5-5M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="btn-apk-meta">
+                <small>DOWNLOAD APK</small>
+                <span>Install GraveGuard</span>
+            </span>
+        </a>
+        <div class="dl-checks">
+            <span class="dl-check">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Free for families
+            </span>
+            <span class="dl-check">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                Verified records only
+            </span>
+        </div>
+    </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+    <div class="container footer-grid">
+        <div class="footer-brand">
+            <div class="brand">
+                <div class="brand-mark">
+                    <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+                </div>
+                <div class="brand-text">
+                    <span class="brand-title">Manila South</span>
+                    <span class="brand-sub">CEMETERY</span>
+                </div>
+            </div>
+            <p>A capstone project by three fourth year BSIT students of E.A.R.I.S.T. Manila, developed in coordination with Manila South Cemetery.</p>
+        </div>
+
+        <div class="footer-col">
+            <h4>Navigate</h4>
+            <a href="{% url 'home' %}">Home</a>
+            <a href="{% url 'how-it-works' %}">How It Works</a>
+            <a href="{% url 'about-us' %}">About Us</a>
+            <a href="{% url 'about-the-project' %}">About the Project</a>
+        </div>
+
+        <div class="footer-col">
+            <h4>Contact</h4>
+            <p>Makati City, Metro Manila</p>
+        </div>
+    </div>
+
+    <div class="footer-bottom">
+        <div class="container footer-bottom-inner">
+            <span>© 2026 GraveGuard</span>
+            <span>E.A.R.I.S.T. Manila · Capstone Project</span>
+        </div>
+    </div>
+</footer>
+
+<!-- QR library (must load BEFORE download.js) -->
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="{% static 'js/download.js' %}"></script>
+</body>
+</html>

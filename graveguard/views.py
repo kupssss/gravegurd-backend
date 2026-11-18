@@ -1,3 +1,8 @@
+import io
+import os
+from datetime import date, timedelta
+from decimal import Decimal
+
 from django.shortcuts import render, redirect
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -7,9 +12,19 @@ from django.db import transaction, models
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncDate, TruncMonth
 
+from django.conf import settings
+from django.http import FileResponse, Http404, HttpResponse
+
 from .models import AdminCredential, AdminLog, MemorialRecord, Payment
 
-from datetime import timedelta
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.platypus import (
+    SimpleDocTemplate, Table, TableStyle, Paragraph,
+    Spacer, HRFlowable,
+)
 
 
 def home(request):
@@ -30,6 +45,20 @@ def about_the_project(request):
 def about_us(request):
     """Manila South Cemetery — about us page."""
     return render(request, "pages/about-us.html")
+
+def download(request):
+    return render(request, 'pages/download.html')
+
+def download_apk(request):
+    apk_path = os.path.join(settings.BASE_DIR, 'downloads', 'graveguard.apk')
+    if not os.path.exists(apk_path):
+        raise Http404("APK not found. Please contact the developers.")
+    return FileResponse(
+        open(apk_path, 'rb'),
+        as_attachment=True,
+        filename='GraveGuard-v1.0.0.apk',
+        content_type='application/vnd.android.package-archive',
+    )
 
 
 
@@ -755,6 +784,314 @@ def _payment_type_label(payment):
 
 
 
+@never_cache
+def admin_payments_export(request):
+    """
+    Stream the payments ledger as a formatted PDF.
+    Mirrors the visual style of the web page.
+    """
+    guard = _admin_guard(request)
+    if guard:
+        return guard
+
+    admin = _load_admin(request)
+    if admin is None:
+        return redirect("admin-login")
+
+    # ── Data (same filters as the web page) ─────────────────────
+    method_filter = request.GET.get("method", "").strip()
+    valid_methods = {m for m, _ in Payment.METHOD_CHOICES}
+
+    payments_qs = (
+        Payment.objects
+        .select_related("memorial", "recorded_by")
+        .order_by("-paid_on", "-recorded_at")
+    )
+    if method_filter in valid_methods:
+        payments_qs = payments_qs.filter(method=method_filter)
+
+    # Cap at 500 rows so huge ledgers don't hang the response
+    payments_list = list(payments_qs[:500])
+
+    # ── Totals (unfiltered — same as page) ──────────────────────
+    total_balance = (
+        Payment.objects.aggregate(total=Sum("amount"))["total"]
+        or Decimal("0")
+    )
+    receipt_count = Payment.objects.count()
+
+    # ── Palette matching admin-payments.css ────────────────────
+    NAVY      = colors.HexColor("#1a2742")
+    NAVY_DARK = colors.HexColor("#0f1a2e")
+    RED       = colors.HexColor("#b83a2e")
+    OFF_WHITE = colors.HexColor("#f5f2ec")
+    MUTED     = colors.HexColor("#6b6f76")
+    BORDER    = colors.HexColor("#c9c5bd")
+    ZEBRA     = colors.HexColor("#faf8f4")
+    LINE_GREY = colors.HexColor("#e9e6df")
+
+    # ── Document ────────────────────────────────────────────────
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        leftMargin=14 * mm, rightMargin=14 * mm,
+        topMargin=16 * mm, bottomMargin=14 * mm,
+        title="Manila South Cemetery — Payments Ledger",
+        author="GraveGuard Records Office",
+    )
+    doc_width = doc.width
+
+    # ── Styles ──────────────────────────────────────────────────
+    styles = getSampleStyleSheet()
+
+    brand_style = ParagraphStyle(
+        "BrandX", parent=styles["Normal"],
+        fontName="Helvetica-Bold", fontSize=8, leading=10,
+        textColor=MUTED, alignment=0, spaceAfter=2,
+    )
+    title_style = ParagraphStyle(
+        "TitleX", parent=styles["Title"],
+        fontName="Times-Bold", fontSize=22, leading=26,
+        textColor=NAVY, alignment=0, spaceAfter=2,
+    )
+    subtitle_style = ParagraphStyle(
+        "SubX", parent=styles["Normal"],
+        fontName="Helvetica", fontSize=8.5, leading=11,
+        textColor=MUTED, alignment=0,
+    )
+    label_style = ParagraphStyle(
+        "LabelX", parent=styles["Normal"],
+        fontName="Helvetica-Bold", fontSize=7.5, leading=10,
+        textColor=MUTED, alignment=0,
+    )
+    value_style = ParagraphStyle(
+        "ValueX", parent=styles["Normal"],
+        fontName="Helvetica-Bold", fontSize=13, leading=16,
+        textColor=NAVY, alignment=0,
+    )
+    th_style = ParagraphStyle(
+        "TH", parent=styles["Normal"],
+        fontName="Helvetica-Bold", fontSize=7.5, leading=10,
+        textColor=colors.white, alignment=0,
+    )
+    th_right = ParagraphStyle("THR", parent=th_style, alignment=2)
+    td_style = ParagraphStyle(
+        "TD", parent=styles["Normal"],
+        fontName="Helvetica", fontSize=8, leading=11,
+        textColor=NAVY, alignment=0,
+    )
+    td_right = ParagraphStyle("TDR", parent=td_style, alignment=2)
+    total_label = ParagraphStyle(
+        "TL", parent=styles["Normal"],
+        fontName="Helvetica-Bold", fontSize=9, leading=12,
+        textColor=colors.white, alignment=2,
+    )
+    total_value = ParagraphStyle(
+        "TV", parent=styles["Normal"],
+        fontName="Times-Bold", fontSize=14, leading=16,
+        textColor=colors.white, alignment=2,
+    )
+    foot_style = ParagraphStyle(
+        "FootX", parent=styles["Normal"],
+        fontName="Helvetica-Oblique", fontSize=7.5, leading=11,
+        textColor=MUTED, alignment=1,
+    )
+
+    story = []
+
+    # ══════════════════════════════════════════════════════════════
+    # HEADER
+    # ══════════════════════════════════════════════════════════════
+    filter_note = (
+        f" · Filtered: {method_filter.replace('_', ' ').title()}"
+        if method_filter in valid_methods else ""
+    )
+    header = Table(
+        [[
+            Paragraph("MANILA SOUTH CEMETERY · RECORDS OFFICE", brand_style)
+        ], [
+            Paragraph("Payments Ledger", title_style)
+        ], [
+            Paragraph(
+                f"Generated {timezone.localtime().strftime('%B %d, %Y at %I:%M %p')} "
+                f"· {receipt_count} receipt{'s' if receipt_count != 1 else ''} on record"
+                f"{filter_note}",
+                subtitle_style,
+            )
+        ]],
+        colWidths=[doc_width],
+    )
+    header.setStyle(TableStyle([
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+    ]))
+    story.append(header)
+    story.append(Spacer(1, 4))
+    story.append(HRFlowable(
+        width="100%", thickness=2, color=RED,
+        spaceBefore=0, spaceAfter=10,
+    ))
+
+    # ══════════════════════════════════════════════════════════════
+    # SUMMARY STRIP
+    # ══════════════════════════════════════════════════════════════
+    latest_receipt_no = (
+        payments_list[0].receipt_no if payments_list else "—"
+    )
+    summary_data = [
+        [
+            Paragraph("TOTAL RECORDED", label_style),
+            Paragraph("RECEIPTS ISSUED", label_style),
+            Paragraph("LATEST RECEIPT", label_style),
+            Paragraph("RUNNING BALANCE", label_style),
+        ],
+        [
+            Paragraph(f"&#8369;{total_balance:,.2f}", value_style),
+            Paragraph(str(receipt_count), value_style),
+            Paragraph(latest_receipt_no or "—", value_style),
+            Paragraph(f"&#8369;{total_balance:,.2f}", value_style),
+        ],
+    ]
+    summary = Table(summary_data, colWidths=[doc_width / 4] * 4)
+    summary.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), OFF_WHITE),
+        ("BOX", (0, 0), (-1, -1), 0.6, LINE_GREY),
+        ("INNERGRID", (0, 0), (-1, -1), 0.6, LINE_GREY),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 12),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+        ("TOPPADDING", (0, 0), (-1, -1), 10),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+    ]))
+    story.append(summary)
+    story.append(Spacer(1, 16))
+
+    # ══════════════════════════════════════════════════════════════
+    # LEDGER TABLE
+    # ══════════════════════════════════════════════════════════════
+    story.append(Paragraph("TRANSACTION LEDGER", label_style))
+    story.append(Spacer(1, 5))
+
+    header_row = [
+        Paragraph("No.", th_style),
+        Paragraph("Date", th_style),
+        Paragraph("Receipt", th_style),
+        Paragraph("Payor", th_style),
+        Paragraph("Type", th_style),
+        Paragraph("Method", th_style),
+        Paragraph("Plot", th_style),
+        Paragraph("Amount", th_right),
+    ]
+    rows = [header_row]
+
+    for i, p in enumerate(payments_list, start=1):
+        memorial = p.memorial
+        payor = memorial.name if memorial and memorial.name else "—"
+        plot = memorial.plot_key if memorial else "—"
+        rows.append([
+            Paragraph(f"{i:02d}", td_style),
+            Paragraph(p.paid_on.strftime("%b %d, %Y") if p.paid_on else "—", td_style),
+            Paragraph(p.receipt_no or "—", td_style),
+            Paragraph(payor, td_style),
+            Paragraph(_payment_type_label(p), td_style),
+            Paragraph(p.get_method_display() or "—", td_style),
+            Paragraph(plot or "—", td_style),
+            Paragraph(f"&#8369;{p.amount:,.2f}", td_right),
+        ])
+
+    if not payments_list:
+        rows.append([
+            Paragraph("—", td_style),
+            Paragraph("No transactions recorded yet", td_style),
+            Paragraph("—", td_style),
+            Paragraph("—", td_style),
+            Paragraph("—", td_style),
+            Paragraph("—", td_style),
+            Paragraph("—", td_style),
+            Paragraph("&#8369;0.00", td_right),
+        ])
+
+    col_widths = [
+        12 * mm,   # No.
+        24 * mm,   # Date
+        26 * mm,   # Receipt
+        52 * mm,   # Payor
+        22 * mm,   # Type
+        28 * mm,   # Method
+        42 * mm,   # Plot
+        26 * mm,   # Amount
+    ]
+    # Stretch the last column if we're short of full width
+    used = sum(col_widths)
+    if used < doc_width:
+        col_widths[-1] += (doc_width - used)
+
+    tx_table = Table(rows, colWidths=col_widths, repeatRows=1)
+    tx_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, ZEBRA]),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE_GREY),
+        ("BOX", (0, 0), (-1, -1), 0.6, BORDER),
+    ]))
+    story.append(tx_table)
+    story.append(Spacer(1, 6))
+
+    # ══════════════════════════════════════════════════════════════
+    # RUNNING BALANCE BAR
+    # ══════════════════════════════════════════════════════════════
+    balance_bar = Table(
+        [[
+            Paragraph("RUNNING BALANCE", total_label),
+            Paragraph(f"&#8369;{total_balance:,.2f}", total_value),
+        ]],
+        colWidths=[doc_width - 45 * mm, 45 * mm],
+    )
+    balance_bar.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), NAVY_DARK),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 12),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+        ("TOPPADDING", (0, 0), (-1, -1), 10),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+    ]))
+    story.append(balance_bar)
+    story.append(Spacer(1, 14))
+
+    # ══════════════════════════════════════════════════════════════
+    # FOOTER NOTE
+    # ══════════════════════════════════════════════════════════════
+    story.append(HRFlowable(
+        width="100%", thickness=0.6, color=BORDER,
+        spaceBefore=0, spaceAfter=6,
+    ))
+    story.append(Paragraph(
+        "Every entry in this ledger is numbered, dated, and signed. "
+        "Receipts are issued sequentially. No entry may be deleted — "
+        "only corrected with a countersigned adjustment. "
+        "Manila South Cemetery · Est. 1903 · Makati City, Metro Manila.",
+        foot_style,
+    ))
+
+    # ── Build & return ──────────────────────────────────────────
+    doc.build(story)
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+
+    filename = f"MSouth_Payments_Ledger_{date.today().strftime('%Y%m%d')}.pdf"
+    response = HttpResponse(pdf_bytes, content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
 
 
 @never_cache
@@ -888,6 +1225,246 @@ def admin_vacancy(request):
         "max_col": max_col,
     }
     return render(request, "pages/admin-vacancy.html", context)
+
+
+
+@never_cache
+def admin_vacancy_export(request):
+    """
+    Download the vacancy survey (summary + cluster ledger) as a PDF.
+    """
+    guard = _admin_guard(request)
+    if guard:
+        return guard
+
+    admin = _load_admin(request)
+    if admin is None:
+        return redirect("admin-login")
+
+    # ── Data ────────────────────────────────────────────────────
+    total_plots = MemorialRecord.objects.count()
+    available_plots = MemorialRecord.objects.filter(status="vacant").count()
+    occupied_plots = total_plots - available_plots
+
+    cluster_rows = list(
+        MemorialRecord.objects
+        .values("cluster")
+        .annotate(
+            total=Count("id"),
+            available=Count("id", filter=Q(status="vacant")),
+            columns=Count("column_no", distinct=True),
+        )
+        .order_by("cluster")
+    )
+    cluster_count = len(cluster_rows)
+    overall_pct = round((occupied_plots / total_plots) * 100) if total_plots else 0
+
+    # ── Palette ─────────────────────────────────────────────────
+    NAVY      = colors.HexColor("#1a2742")
+    NAVY_DARK = colors.HexColor("#0f1a2e")
+    RED       = colors.HexColor("#b83a2e")
+    OFF_WHITE = colors.HexColor("#f5f2ec")
+    MUTED     = colors.HexColor("#6b6f76")
+    BORDER    = colors.HexColor("#c9c5bd")
+    ZEBRA     = colors.HexColor("#faf8f4")
+    LINE_GREY = colors.HexColor("#e9e6df")
+
+    # ── Document ────────────────────────────────────────────────
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        leftMargin=14 * mm, rightMargin=14 * mm,
+        topMargin=16 * mm, bottomMargin=14 * mm,
+        title="Manila South Cemetery — Vacancy Survey",
+        author="GraveGuard Records Office",
+    )
+    doc_width = doc.width
+
+    # ── Styles ──────────────────────────────────────────────────
+    styles = getSampleStyleSheet()
+
+    def style(name, parent="Normal", **kw):
+        return ParagraphStyle(name, parent=styles[parent], **kw)
+
+    brand_style = style("VBrand", fontName="Helvetica-Bold", fontSize=8, leading=10,
+                        textColor=MUTED, spaceAfter=2)
+    title_style = style("VTitle", parent="Title", fontName="Times-Bold", fontSize=22,
+                        leading=26, textColor=NAVY, alignment=0, spaceAfter=2)
+    subtitle_style = style("VSub", fontName="Helvetica", fontSize=8.5, leading=11,
+                           textColor=MUTED)
+    label_style = style("VLabel", fontName="Helvetica-Bold", fontSize=7.5, leading=10,
+                        textColor=MUTED)
+    value_style = style("VValue", fontName="Helvetica-Bold", fontSize=13, leading=16,
+                        textColor=NAVY)
+    th_style = style("VTH", fontName="Helvetica-Bold", fontSize=7.5, leading=10,
+                     textColor=colors.white)
+    th_right = style("VTHR", fontName="Helvetica-Bold", fontSize=7.5, leading=10,
+                     textColor=colors.white, alignment=2)
+    td_style = style("VTD", fontName="Helvetica", fontSize=8.5, leading=11,
+                     textColor=NAVY)
+    td_right = style("VTDR", fontName="Helvetica", fontSize=8.5, leading=11,
+                     textColor=NAVY, alignment=2)
+    total_label = style("VTL", fontName="Helvetica-Bold", fontSize=9, leading=12,
+                        textColor=colors.white, alignment=2)
+    total_value = style("VTV", fontName="Times-Bold", fontSize=14, leading=16,
+                        textColor=colors.white, alignment=2)
+    foot_style = style("VFoot", fontName="Helvetica-Oblique", fontSize=7.5, leading=11,
+                       textColor=MUTED, alignment=1)
+
+    story = []
+
+    # ══ HEADER ══════════════════════════════════════════════════
+    header = Table(
+        [
+            [Paragraph("MANILA SOUTH CEMETERY · RECORDS OFFICE", brand_style)],
+            [Paragraph("Vacancy Survey", title_style)],
+            [Paragraph(
+                f"Generated {timezone.localtime().strftime('%B %d, %Y at %I:%M %p')} "
+                f"· {total_plots} plot{'s' if total_plots != 1 else ''} "
+                f"across {cluster_count} cluster{'s' if cluster_count != 1 else ''}",
+                subtitle_style,
+            )],
+        ],
+        colWidths=[doc_width],
+    )
+    header.setStyle(TableStyle([
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+    ]))
+    story.append(header)
+    story.append(Spacer(1, 4))
+    story.append(HRFlowable(width="100%", thickness=2, color=RED,
+                            spaceBefore=0, spaceAfter=10))
+
+    # ══ SUMMARY STRIP ═══════════════════════════════════════════
+    summary = Table(
+        [
+            [Paragraph("TOTAL PLOTS", label_style),
+             Paragraph("AVAILABLE", label_style),
+             Paragraph("OCCUPIED", label_style),
+             Paragraph("CLUSTERS", label_style)],
+            [Paragraph(f"{total_plots:,}", value_style),
+             Paragraph(f"{available_plots:,}", value_style),
+             Paragraph(f"{occupied_plots:,}", value_style),
+             Paragraph(str(cluster_count), value_style)],
+        ],
+        colWidths=[doc_width / 4] * 4,
+    )
+    summary.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), OFF_WHITE),
+        ("BOX", (0, 0), (-1, -1), 0.6, LINE_GREY),
+        ("INNERGRID", (0, 0), (-1, -1), 0.6, LINE_GREY),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 12),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+        ("TOPPADDING", (0, 0), (-1, -1), 10),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+    ]))
+    story.append(summary)
+    story.append(Spacer(1, 16))
+
+    # ══ CLUSTER LEDGER ══════════════════════════════════════════
+    story.append(Paragraph("VACANCY BY CLUSTER", label_style))
+    story.append(Spacer(1, 5))
+
+    rows = [[
+        Paragraph("Cluster", th_style),
+        Paragraph("Columns", th_right),
+        Paragraph("Total Plots", th_right),
+        Paragraph("Available", th_right),
+        Paragraph("Occupied", th_right),
+        Paragraph("Occupancy", th_right),
+    ]]
+
+    for row in cluster_rows:
+        total = row["total"]
+        avail = row["available"]
+        occ = total - avail
+        pct = round((occ / total) * 100) if total else 0
+        rows.append([
+            Paragraph(f"Cluster {row['cluster']}", td_style),
+            Paragraph(str(row["columns"]), td_right),
+            Paragraph(f"{total:,}", td_right),
+            Paragraph(f"{avail:,}", td_right),
+            Paragraph(f"{occ:,}", td_right),
+            Paragraph(f"{pct}%", td_right),
+        ])
+
+    if not cluster_rows:
+        rows.append([
+            Paragraph("No survey data loaded yet", td_style),
+            Paragraph("—", td_right), Paragraph("—", td_right),
+            Paragraph("—", td_right), Paragraph("—", td_right),
+            Paragraph("0%", td_right),
+        ])
+
+    first = 70 * mm
+    rest = (doc_width - first) / 5
+    col_widths = [first] + [rest] * 5
+
+    ledger = Table(rows, colWidths=col_widths, repeatRows=1)
+    ledger.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, ZEBRA]),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE_GREY),
+        ("BOX", (0, 0), (-1, -1), 0.6, BORDER),
+    ]))
+    story.append(ledger)
+    story.append(Spacer(1, 6))
+
+    # ══ OVERALL OCCUPANCY BAR ═══════════════════════════════════
+    bar = Table(
+        [[
+            Paragraph("OVERALL OCCUPANCY", total_label),
+            Paragraph(f"{overall_pct}%", total_value),
+        ]],
+        colWidths=[doc_width - 45 * mm, 45 * mm],
+    )
+    bar.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), NAVY_DARK),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 12),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+        ("TOPPADDING", (0, 0), (-1, -1), 10),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+    ]))
+    story.append(bar)
+    story.append(Spacer(1, 14))
+
+    # ══ FOOTER NOTE ═════════════════════════════════════════════
+    story.append(HRFlowable(width="100%", thickness=0.6, color=BORDER,
+                            spaceBefore=0, spaceAfter=6))
+    story.append(Paragraph(
+        "Plots are marked only after physical verification. A plot's status is "
+        "updated by hand and countersigned by the records administrator. "
+        "Manila South Cemetery · Est. 1903 · Makati City, Metro Manila.",
+        foot_style,
+    ))
+
+    # ── Build & return ──────────────────────────────────────────
+    doc.build(story)
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+
+    filename = f"MSouth_Vacancy_Survey_{date.today().strftime('%Y%m%d')}.pdf"
+    response = HttpResponse(pdf_bytes, content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+
+
+
+
+
 
 
 def admin_logout(request):

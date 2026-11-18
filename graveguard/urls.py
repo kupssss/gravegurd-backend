@@ -8,11 +8,18 @@ urlpatterns = [
     path("how-it-works/", views.how_it_works, name="how-it-works"),
     path("about-the-project/", views.about_the_project, name="about-the-project"),
     path("about-us/", views.about_us, name="about-us"),
+    path('download/', views.download, name='download'),
+    path('download/apk/', views.download_apk, name='download-apk'),
+
+
     path("admin-login/", views.admin_login, name="admin-login"),
     path("admin-homepage/", views.admin_homepage, name="admin-homepage"),
     path("admin-analytics/", views.admin_analytics, name="admin-analytics"),
     path("admin-payments/", views.admin_payments, name="admin-payments"),
+    path("admin-payments/export/", views.admin_payments_export, name="admin-payments-export"),
+
     path("admin-vacancy/", views.admin_vacancy, name="admin-vacancy"),
+    path("admin-vacancy/export/", views.admin_vacancy_export, name="admin-vacancy-export"),
 
 
     path("admin-admins/", views.admin_admins, name="admin-admins"),
