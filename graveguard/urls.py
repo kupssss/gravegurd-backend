@@ -21,10 +21,11 @@ urlpatterns = [
     path("admin-graves/", views.admin_graves, name="admin-graves"),
     path("admin-graves/<int:record_id>/delete/", views.admin_grave_delete, name="admin-grave-delete"),
 
-
-
-    
     path("admin-logout/", views.admin_logout, name="admin-logout"), 
+
+
+    path("api/memorials/", views.memorial_list),
+    path("api/memorials/version/", views.memorials_version),
 ]
 
 if settings.DEBUG:

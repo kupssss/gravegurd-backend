@@ -1204,3 +1204,50 @@ def admin_grave_delete(request, record_id):
     record.delete()
 
     return redirect("admin-graves")
+
+
+
+
+
+from django.http import JsonResponse
+from django.views.decorators.http import require_GET
+from .models import MemorialRecord
+
+
+@require_GET
+def memorial_list(request):
+    """GET /api/memorials/  ->  {"count": N, "records": [...]}"""
+    qs = MemorialRecord.objects.all()
+
+    records = []
+    for r in qs:
+        photo = r.photo_display
+        if photo and photo.startswith("/"):         
+            photo = request.build_absolute_uri(photo)
+
+        records.append({
+            "key": r.plot_key,                        
+            "cluster": r.cluster,
+            "column": r.column_no,
+            "row": r.row_no,
+            "status": r.status,                       
+            "name": r.name,
+            "birth_date": r.birth_date,
+            "death_date": r.death_date,
+            "quote": r.quote,
+            "photo_url": photo,
+            "notes": r.notes or "",
+            "lease_years": r.lease_years,            
+            "lease_status": r.lease_status,          
+        })
+
+    return JsonResponse({"count": len(records), "records": records})
+
+from django.db.models import Max, Count
+from django.http import JsonResponse
+from .models import MemorialRecord
+
+def memorials_version(request):
+    agg = MemorialRecord.objects.aggregate(last=Max("updated_at"), n=Count("id"))
+    last = agg["last"].isoformat() if agg["last"] else "0"
+    return JsonResponse({"version": f"{last}|{agg['n']}"})
