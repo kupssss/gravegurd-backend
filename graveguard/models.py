@@ -130,15 +130,12 @@ def parse_human_date(value):
 
     s = str(value).strip().lower()
 
-    # Normalize whitespace and unicode chars
     s = s.replace("\xa0", " ")
     s = s.replace("\u200b", "")
     s = s.replace("\u2013", "-")
     s = s.replace("\u2014", "-")
     s = re.sub(r"\s+", " ", s)
 
-    # 1. "dec 05,1955" / "dec 05, 1955" / "dec. 5, 1955" / "sept 23,2025"
-    #    Note: \s* (not \s+) after comma so "dec 05,1955" (no space) also matches.
     m = re.match(r"([a-z]+)\.?\s+(\d{1,2}),?\s*(\d{4})", s)
     if m:
         month_name, day, year = m.groups()
@@ -149,7 +146,6 @@ def parse_human_date(value):
             except ValueError:
                 pass
 
-    # 2. "5 dec 1955" / "5 dec. 1955" / "5th of dec 1955" (day first)
     m = re.match(r"(\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+([a-z]+)\.?,?\s*(\d{4})", s)
     if m:
         day, month_name, year = m.groups()
@@ -160,7 +156,6 @@ def parse_human_date(value):
             except ValueError:
                 pass
 
-    # 3. "1942-03-04"
     m = re.match(r"(\d{4})-(\d{1,2})-(\d{1,2})", s)
     if m:
         y, mo, d = m.groups()
@@ -169,7 +164,6 @@ def parse_human_date(value):
         except ValueError:
             pass
 
-    # 4. "03/04/1942"
     m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
     if m:
         mo, d, y = m.groups()
@@ -178,7 +172,6 @@ def parse_human_date(value):
         except ValueError:
             pass
 
-    # 5. "03-04-1942"
     m = re.match(r"(\d{1,2})-(\d{1,2})-(\d{4})", s)
     if m:
         mo, d, y = m.groups()
@@ -187,7 +180,6 @@ def parse_human_date(value):
         except ValueError:
             pass
 
-    # 6. "1942" (year only, assume January 1)
     m = re.match(r"^(\d{4})$", s)
     if m:
         try:
