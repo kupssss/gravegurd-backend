@@ -396,3 +396,243 @@
 }
 
 .text-warning { color: #b8832e; font-weight: 700; cursor: help; }
+
+
+
+.modal-overlay.is-open {
+    display: flex !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+}
+
+body.modal-open {
+    overflow: hidden;
+}
+
+/* ---- clickable rows ---- */
+.grave-table tr.row-clickable {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+.grave-table tr.row-clickable:hover,
+.grave-table tr.row-clickable:focus-visible {
+    background-color: rgba(128, 128, 128, 0.09);
+    outline: none;
+}
+
+/* ---- lease column ---- */
+.lease-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+}
+.lease-left {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+.lease-end {
+    font-size: 11px;
+    opacity: 0.7;
+}
+
+/* ---- payment tag for a due renewal ---- */
+.payment-due {
+    background: rgba(192, 57, 43, 0.14);
+    color: #c0392b;
+    border: 1px solid rgba(192, 57, 43, 0.35);
+}
+
+/* ---- row action buttons ---- */
+.col-actions {
+    white-space: nowrap;
+}
+.col-actions .inline-form {
+    display: inline-block;
+}
+.btn-edit {
+    background: transparent;
+    border: 1px solid rgba(128, 128, 128, 0.4);
+    color: inherit;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-right: 6px;
+    transition: background-color 0.15s ease;
+}
+.btn-edit:hover {
+    background: rgba(128, 128, 128, 0.14);
+}
+
+/* ---- form pieces ---- */
+.form-error[hidden] {
+    display: none !important;
+}
+.modal-error {
+    margin-bottom: 16px;
+}
+input[type="date"] {
+    width: 100%;
+    font: inherit;
+    cursor: pointer;
+}
+.field-hint.text-warning {
+    color: #b9770e;
+}
+
+/* ---- live lease preview in the form ---- */
+.lease-auto {
+    border: 1px dashed rgba(128, 128, 128, 0.5);
+    background: rgba(128, 128, 128, 0.07);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.6;
+    margin-bottom: 14px;
+}
+.lease-auto-sub {
+    font-size: 12px;
+    opacity: 0.75;
+}
+
+/* ============================================================
+   DETAIL MODAL
+   ============================================================ */
+.detail-card {
+    max-height: 92vh;
+    overflow-y: auto;
+}
+.detail-body {
+    padding: 4px 28px 8px;
+}
+
+.detail-hero {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    padding: 6px 0 18px;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+    margin-bottom: 18px;
+}
+.detail-photo {
+    width: 96px;
+    height: 120px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    flex-shrink: 0;
+}
+.detail-photo-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(128, 128, 128, 0.12);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+.detail-hero-name {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.detail-hero-sub {
+    margin-top: 4px;
+    font-size: 13px;
+    opacity: 0.7;
+}
+.detail-hero-quote {
+    margin-top: 10px;
+    font-style: italic;
+    font-size: 15px;
+    opacity: 0.85;
+}
+
+.detail-section {
+    margin-bottom: 20px;
+}
+.detail-section-title {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.65;
+    margin: 0 0 10px;
+    font-weight: 700;
+}
+.detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 24px;
+    margin: 0;
+}
+.detail-row dt {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.6;
+}
+.detail-row dd {
+    margin: 3px 0 0;
+    font-weight: 500;
+    word-break: break-word;
+}
+.detail-row.wide {
+    grid-column: 1 / -1;
+}
+
+.detail-note {
+    margin: 0 0 20px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: rgba(128, 128, 128, 0.09);
+    font-size: 13px;
+}
+.detail-note-warn {
+    background: rgba(192, 57, 43, 0.1);
+    border: 1px solid rgba(192, 57, 43, 0.3);
+}
+.detail-note a {
+    font-weight: 600;
+    text-decoration: underline;
+    color: inherit;
+}
+
+.detail-table-wrap {
+    overflow-x: auto;
+}
+.detail-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.detail-table th,
+.detail-table td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+    white-space: nowrap;
+}
+.detail-table th {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.65;
+}
+
+@media (max-width: 600px) {
+    .detail-grid {
+        grid-template-columns: 1fr;
+    }
+    .detail-body {
+        padding: 4px 18px 8px;
+    }
+    .detail-hero {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}

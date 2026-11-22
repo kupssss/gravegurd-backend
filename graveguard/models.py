@@ -1,7 +1,64 @@
-from django.db import models
-from django.contrib.auth.hashers import make_password, check_password
-from datetime import date, timedelta
+import calendar
+import math
 import re
+from datetime import date, timedelta
+from decimal import Decimal
+
+import django
+from django.contrib.auth.hashers import check_password as django_check_password
+from django.contrib.auth.hashers import make_password
+from django.core.exceptions import ValidationError
+from django.db import models, transaction
+from django.db.models import Q
+
+
+# ============================================================
+# SETTINGS YOU CAN CHANGE
+# ============================================================
+
+LEASE_TERM_YEARS = 5            # length of one lease / renewal term
+BURIAL_OFFSET_DAYS = 5          # lease starts this many days after death (0 = on the death date)
+LEASE_FEE = Decimal("5000.00")  # fee per term
+PAYMENT_MUST_EQUAL_FEE = True   # False = accept any amount above zero
+RENEWAL_WINDOW_DAYS = 90        # a payment this many days BEFORE a term starts counts for that term
+
+
+# ============================================================
+# DATE HELPERS
+# ============================================================
+
+def add_years(d, years):
+    """Add years to a date. Feb 29 becomes Feb 28 on non-leap years."""
+    try:
+        return d.replace(year=d.year + years)
+    except ValueError:
+        return d.replace(year=d.year + years, day=28)
+
+
+def diff_ymd(start, end):
+    """Exact (years, months, days) between two dates."""
+    if end <= start:
+        return (0, 0, 0)
+    years = end.year - start.year
+    months = end.month - start.month
+    days = end.day - start.day
+    if days < 0:
+        months -= 1
+        prev_month = end.month - 1 or 12
+        prev_year = end.year if end.month > 1 else end.year - 1
+        days += calendar.monthrange(prev_year, prev_month)[1]
+    if months < 0:
+        years -= 1
+        months += 12
+    return (years, months, days)
+
+
+def ordinal(n):
+    if 10 <= n % 100 <= 20:
+        suffix = "th"
+    else:
+        suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
 
 
 # ============================================================
@@ -36,7 +93,7 @@ class AdminCredential(models.Model):
         self.password = make_password(raw_password)
 
     def check_password(self, raw_password):
-        return check_password(raw_password, self.password)
+        return django_check_password(raw_password, self.password)
 
     @property
     def full_name(self):
@@ -107,19 +164,9 @@ def parse_human_date(value):
     """
     Parse a free-text date into a date object.
 
-    Handles all of these:
-        Dec 05,1955
-        Dec 05, 1955
-        Dec 5 1955
-        December 5, 1955
-        Dec. 5, 1955
-        Sept 23,2025
-        5 Dec 1955
-        5th of Dec 1955
-        1942-03-04
-        03/04/1942
-        03-04-1942
-        1942
+    Handles: Dec 05,1955 | Dec 5 1955 | December 5, 1955 | Dec. 5, 1955 |
+             Sept 23,2025 | 5 Dec 1955 | 5th of Dec 1955 | 1942-03-04 |
+             03/04/1942 (month/day) | 03-04-1942 (month-day) | 1942
 
     Returns None if the string cannot be understood.
     """
@@ -129,7 +176,6 @@ def parse_human_date(value):
         return value
 
     s = str(value).strip().lower()
-
     s = s.replace("\xa0", " ")
     s = s.replace("\u200b", "")
     s = s.replace("\u2013", "-")
@@ -244,6 +290,11 @@ class MemorialRecord(models.Model):
     is_paid = models.BooleanField(default=False)
     paid_on = models.DateField(null=True, blank=True)
     next_due_date = models.DateField(null=True, blank=True)
+    paid_through_term = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        help_text="Last lease term known to be paid. Set automatically. Covers records "
+                  "that were already paid before automatic leases existed.",
+    )
 
     # -------- Verification --------
     verified = models.BooleanField(default=False)
@@ -307,15 +358,136 @@ class MemorialRecord(models.Model):
             return "?"
         return ""
 
-    # -------- Lease status --------
+    # -------- Automatic lease --------
+
+    @property
+    def lease_start(self):
+        """Death date + BURIAL_OFFSET_DAYS. None if the death date is unreadable."""
+        death = parse_human_date(self.death_date)
+        if not death:
+            return None
+        return death + timedelta(days=BURIAL_OFFSET_DAYS)
+
+    @property
+    def lease_term_number(self):
+        """1 = first lease, 2 = second lease (1st renewal), ..."""
+        start = self.lease_start
+        if not start:
+            return None
+        n = 1
+        today = date.today()
+        while add_years(start, LEASE_TERM_YEARS * n) <= today:
+            n += 1
+        return n
+
+    @property
+    def lease_term_label(self):
+        n = self.lease_term_number
+        return f"{ordinal(n)} lease" if n else ""
+
+    @property
+    def renewal_count(self):
+        """How many renewals have happened (0 during the first lease)."""
+        n = self.lease_term_number
+        return (n - 1) if n else None
+
+    @property
+    def current_term_start(self):
+        n = self.lease_term_number
+        if not n:
+            return None
+        return add_years(self.lease_start, LEASE_TERM_YEARS * (n - 1))
+
+    @property
+    def lease_end_date(self):
+        n = self.lease_term_number
+        if not n:
+            return None
+        return add_years(self.lease_start, LEASE_TERM_YEARS * n)
+
+    @property
+    def time_left(self):
+        end = self.lease_end_date
+        if not end:
+            return None
+        return diff_ymd(date.today(), end)
+
+    @property
+    def time_left_label(self):
+        t = self.time_left
+        if t is None:
+            return ""
+        y, m, d = t
+        parts = []
+        if y:
+            parts.append(f"{y} year{'s' if y != 1 else ''}")
+        if m:
+            parts.append(f"{m} month{'s' if m != 1 else ''}")
+        if d or not parts:
+            parts.append(f"{d} day{'s' if d != 1 else ''}")
+        return ", ".join(parts) + " left"
+
+    def _computed_years_left(self):
+        end = self.lease_end_date
+        if not end:
+            return None
+        days = (end - date.today()).days
+        return max(1, min(LEASE_TERM_YEARS, math.ceil(days / 365.25)))
+
+    @property
+    def lease_years_left(self):
+        auto = self._computed_years_left()
+        return auto if auto is not None else self.lease_years
+
+    # -------- Which term does a payment date belong to? --------
+
+    def term_for_date(self, d):
+        """
+        Term number a payment made on date d pays for.
+        A payment up to RENEWAL_WINDOW_DAYS before a term starts counts for that term.
+        """
+        start = self.lease_start
+        if not start or not d:
+            return None
+        n = 1
+        while add_years(start, LEASE_TERM_YEARS * n) - timedelta(days=RENEWAL_WINDOW_DAYS) <= d:
+            n += 1
+        return n
+
+    def _term_is_paid(self, n):
+        # records already paid before automatic leases: trust the stored marker
+        if self.paid_through_term and self.paid_through_term >= n:
+            return True
+        if not self.lease_start:
+            return False
+        for p in self.payments.all():
+            t = self.term_for_date(p.paid_on)
+            if t is not None and t >= n:
+                return True
+        return False
+
+    @property
+    def renewal_due(self):
+        """True when the current term is 2 or higher and no payment covers it."""
+        n = self.lease_term_number
+        if not n or n == 1:
+            return False
+        return not self._term_is_paid(n)
+
+    # -------- Status labels --------
 
     @property
     def lease_status(self):
-        if self.status == "vacant" or not self.lease_years:
+        if self.status == "vacant":
             return "vacant"
-        if self.lease_years >= 4:
+        years = self.lease_years_left
+        if not years:
+            return "vacant"
+        if self.renewal_due:
+            return "critical"
+        if years >= 4:
             return "active"
-        if self.lease_years >= 2:
+        if years >= 2:
             return "expiring"
         return "critical"
 
@@ -332,6 +504,9 @@ class MemorialRecord(models.Model):
     def payment_status_label(self):
         if self.status == "vacant":
             return "N/A"
+        n = self.lease_term_number
+        if n and n > 1:
+            return "Renewal due" if self.renewal_due else "Paid"
         return "Paid" if self.is_paid else "Unpaid"
 
     @property
@@ -359,6 +534,15 @@ class MemorialRecord(models.Model):
 
     # -------- Save --------
 
+    def _sync_lease_fields(self):
+        """Keep stored lease_years / next_due_date in step with the automatic calculation."""
+        end = self.lease_end_date
+        if end:
+            self.lease_years = self._computed_years_left()
+            self.next_due_date = end
+        elif self.paid_on and self.lease_years:  # fallback if death date is unreadable
+            self.next_due_date = add_years(self.paid_on, self.lease_years)
+
     def save(self, *args, **kwargs):
         self.plot_key = f"CL{self.cluster}-C{self.column_no}-R{self.row_no}"
 
@@ -374,94 +558,88 @@ class MemorialRecord(models.Model):
             self.is_paid = False
             self.paid_on = None
             self.next_due_date = None
+            self.paid_through_term = None
             self.verified = False
         else:
-            if not self.paid_on and self.death_date:
+            if self.is_paid and not self.paid_on and self.death_date:
                 death = parse_human_date(self.death_date)
                 if death:
-                    self.paid_on = death + timedelta(days=5)
-
-            if self.paid_on and self.lease_years:
-                try:
-                    self.next_due_date = self.paid_on.replace(
-                        year=self.paid_on.year + self.lease_years
-                    )
-                except ValueError:
-                    self.next_due_date = self.paid_on.replace(
-                        year=self.paid_on.year + self.lease_years, day=28,
-                    )
+                    # never in the future
+                    self.paid_on = min(death + timedelta(days=BURIAL_OFFSET_DAYS), date.today())
+            self._sync_lease_fields()
 
         is_new = self.pk is None
-
         was_paid = False
         if not is_new:
-            try:
-                was_paid = MemorialRecord.objects.get(pk=self.pk).is_paid
-            except MemorialRecord.DoesNotExist:
-                was_paid = False
-
-        super().save(*args, **kwargs)
-
-        if (
-            self.status != "vacant"
-            and self.is_paid
-            and self.payment_amount
-            and (is_new or not was_paid)
-        ):
-            Payment.objects.create(
-                memorial=self,
-                amount=self.payment_amount,
-                paid_on=self.paid_on or date.today(),
-                receipt_no=self._generate_receipt_no(),
-                method="cash",
-                note="Initial payment on record creation." if is_new else "Marked as paid.",
-                recorded_by=self.updated_by or self.created_by,
+            was_paid = bool(
+                MemorialRecord.objects.filter(pk=self.pk)
+                .values_list("is_paid", flat=True)
+                .first()
             )
+        skip_auto_payment = getattr(self, "_skip_auto_payment", False)
 
-    def renew(self, years, amount, paid_on=None, method="cash", note="", actor=None):
-        self.lease_years = years
-        self.payment_amount = amount
-        self.is_paid = True
-        self.paid_on = paid_on or date.today()
-        try:
-            self.next_due_date = self.paid_on.replace(year=self.paid_on.year + years)
-        except ValueError:
-            self.next_due_date = self.paid_on.replace(year=self.paid_on.year + years, day=28)
-        self.updated_by = actor or self.updated_by
-        self.save()
+        # atomic: if the payment is rejected, the record save is rolled back too
+        with transaction.atomic():
+            super().save(*args, **kwargs)
 
-        Payment.objects.create(
+            if (
+                self.status != "vacant"
+                and self.is_paid
+                and self.payment_amount
+                and (is_new or not was_paid)
+                and not skip_auto_payment
+            ):
+                Payment.objects.create(
+                    memorial=self,
+                    amount=self.payment_amount,
+                    paid_on=self.paid_on or date.today(),
+                    method="cash",
+                    note="Initial payment on record creation." if is_new else "Marked as paid.",
+                    recorded_by=self.updated_by or self.created_by,
+                )
+
+            # Marked as paid now: this covers whatever lease term is running today.
+            if self.status != "vacant" and self.is_paid and (is_new or not was_paid):
+                n = self.lease_term_number
+                if n and (self.paid_through_term or 0) < n:
+                    self.paid_through_term = n
+                    MemorialRecord.objects.filter(pk=self.pk).update(paid_through_term=n)
+
+    def renew(self, amount=None, paid_on=None, method="cash",
+              reference_no="", note="", actor=None):
+        """
+        Record a renewal payment. Raises ValidationError if the payment is invalid.
+        The term itself moves forward automatically; this only records the money.
+        """
+        paid_on = paid_on or date.today()
+        term = self.term_for_date(paid_on)
+        payment = Payment(
             memorial=self,
-            amount=amount,
-            paid_on=self.paid_on,
-            receipt_no=self._generate_receipt_no(),
+            amount=amount if amount is not None else LEASE_FEE,
+            paid_on=paid_on,
             method=method,
-            note=note or f"Renewal for {years} years.",
+            reference_no=reference_no,
+            note=note or (f"Payment for {ordinal(term)} lease." if term else "Renewal payment."),
             recorded_by=actor,
         )
+        payment.save()  # validates, then syncs this record's is_paid / paid_on
+        self.refresh_from_db()
+        return payment
 
     def _generate_receipt_no(self):
-        year = (self.paid_on or date.today()).year
-        prefix = f"{year}-"
-        latest = (
-            Payment.objects
-            .filter(receipt_no__startswith=prefix)
-            .order_by("-receipt_no")
-            .first()
-        )
-        if latest:
-            try:
-                last_num = int(latest.receipt_no.split("-")[1])
-            except (IndexError, ValueError):
-                last_num = 0
-        else:
-            last_num = 0
-        return f"{prefix}{last_num + 1:04d}"
+        """Kept for backward compatibility."""
+        return Payment.next_receipt_no(self.paid_on)
 
 
 # ============================================================
 # PAYMENT
 # ============================================================
+
+def _positive_amount_constraint():
+    # Django 5.1+ renamed CheckConstraint(check=...) to condition=...
+    key = "condition" if django.VERSION >= (5, 1) else "check"
+    return models.CheckConstraint(name="payment_amount_positive", **{key: Q(amount__gt=0)})
+
 
 class Payment(models.Model):
     METHOD_CHOICES = [
@@ -470,6 +648,7 @@ class Payment(models.Model):
         ("check", "Check"),
         ("gcash", "GCash / E Wallet"),
     ]
+    REFERENCE_REQUIRED_METHODS = ("bank_transfer", "check", "gcash")
 
     memorial = models.ForeignKey(
         MemorialRecord, on_delete=models.CASCADE, related_name="payments",
@@ -478,6 +657,10 @@ class Payment(models.Model):
     paid_on = models.DateField()
     receipt_no = models.CharField(max_length=20, unique=True)
     method = models.CharField(max_length=20, choices=METHOD_CHOICES, default="cash")
+    reference_no = models.CharField(
+        max_length=50, blank=True,
+        help_text="Required for bank transfer, check and GCash.",
+    )
     note = models.CharField(max_length=255, blank=True)
 
     recorded_by = models.ForeignKey(
@@ -491,6 +674,118 @@ class Payment(models.Model):
         verbose_name = "Payment"
         verbose_name_plural = "Payments"
         ordering = ["-paid_on", "-recorded_at"]
+        constraints = [_positive_amount_constraint()]
 
     def __str__(self):
         return f"{self.receipt_no} · {self.memorial.plot_key} · ₱{self.amount}"
+
+    # -------- Validation (runs from admin, views, shell, everywhere) --------
+
+    def clean(self):
+        super().clean()
+        if not self.memorial_id:
+            return
+
+        errors = {}
+        memorial = self.memorial
+
+        if memorial.status == "vacant":
+            raise ValidationError("You cannot record a payment for a vacant plot.")
+
+        # amount
+        if self.amount is not None:
+            if self.amount <= 0:
+                errors["amount"] = "Amount must be greater than zero."
+            elif PAYMENT_MUST_EQUAL_FEE and Decimal(str(self.amount)) != LEASE_FEE:
+                errors["amount"] = (
+                    f"The lease fee is ₱{LEASE_FEE:,.2f} per {LEASE_TERM_YEARS}-year term."
+                )
+
+        # date
+        if self.paid_on:
+            if self.paid_on > date.today():
+                errors["paid_on"] = "Payment date cannot be in the future."
+            else:
+                death = parse_human_date(memorial.death_date)
+                if death and self.paid_on < death:
+                    errors["paid_on"] = "Payment date cannot be before the date of death."
+
+        # reference number
+        if self.method in self.REFERENCE_REQUIRED_METHODS and not (self.reference_no or "").strip():
+            errors["reference_no"] = "A reference number is required for this payment method."
+
+        # duplicate payment for the same term
+        if self.paid_on and "paid_on" not in errors:
+            term = memorial.term_for_date(self.paid_on)
+            if term:
+                for p in memorial.payments.exclude(pk=self.pk):
+                    if memorial.term_for_date(p.paid_on) == term:
+                        errors["paid_on"] = (
+                            f"The {ordinal(term)} lease is already paid (receipt {p.receipt_no})."
+                        )
+                        break
+
+                covered = memorial.paid_through_term
+                if (
+                    "paid_on" not in errors
+                    and covered and term <= covered
+                    and memorial.payments.exclude(pk=self.pk).exists()
+                ):
+                    errors["paid_on"] = f"The {ordinal(term)} lease is already marked as paid."
+
+        if errors:
+            raise ValidationError(errors)
+
+    # -------- Receipt number --------
+
+    @staticmethod
+    def next_receipt_no(paid_on=None):
+        year = (paid_on or date.today()).year
+        prefix = f"{year}-"
+        latest = (
+            Payment.objects
+            .filter(receipt_no__startswith=prefix)
+            .order_by("-receipt_no")
+            .first()
+        )
+        last_num = 0
+        if latest:
+            try:
+                last_num = int(latest.receipt_no.split("-")[1])
+            except (IndexError, ValueError):
+                last_num = 0
+        return f"{prefix}{last_num + 1:04d}"
+
+    # -------- Save --------
+
+    def save(self, *args, **kwargs):
+        is_new = self._state.adding
+
+        with transaction.atomic():
+            if not self.receipt_no:
+                self.receipt_no = self.next_receipt_no(self.paid_on)
+            if is_new:
+                self.full_clean()  # last line of defence: nothing invalid reaches the database
+
+            super().save(*args, **kwargs)
+
+            if is_new:
+                # keep the record's paid flag in step (queryset update avoids a save() loop)
+                updates = {"is_paid": True, "payment_amount": self.amount}
+                current_paid_on = (
+                    MemorialRecord.objects.filter(pk=self.memorial_id)
+                    .values_list("paid_on", flat=True)
+                    .first()
+                )
+                if not current_paid_on or self.paid_on >= current_paid_on:
+                    updates["paid_on"] = self.paid_on
+                MemorialRecord.objects.filter(pk=self.memorial_id).update(**updates)
+
+                rb = self.recorded_by
+                AdminLog.objects.create(
+                    action="payment_recorded",
+                    actor_username=rb.username if rb else "",
+                    actor_name=rb.full_name if rb else "",
+                    memorial=self.memorial,
+                    note=f"{self.receipt_no} · ₱{self.amount}",
+                )

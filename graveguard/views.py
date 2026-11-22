@@ -3,6 +3,7 @@ import os
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from django.core.exceptions import ValidationError
 
 from django.conf import settings
 from django.db import transaction
@@ -23,7 +24,7 @@ from reportlab.platypus import (
     HRFlowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
 )
 
-from .models import AdminCredential, AdminLog, MemorialRecord, Payment
+from .models import AdminCredential, AdminLog, MemorialRecord, Payment, parse_human_date
 
 
 MAX_ATTEMPTS = 3
@@ -546,6 +547,10 @@ def admin_analytics(request):
 # Payments
 # ------------------------------------------------------------
 
+def _amount(value):
+    return f"{Decimal(value or 0):,.2f}"
+
+
 def _payment_type_label(payment):
     note = (payment.note or "").lower()
     if "renewal" in note:
@@ -598,8 +603,10 @@ def admin_payments(request):
         payments = payments.filter(method=method_filter)
 
     transactions = []
+    page_total = zero
     for i, p in enumerate(payments, start=1):
         memorial = p.memorial
+        page_total += p.amount or zero
         transactions.append({
             "no": i,
             "date": p.paid_on,
@@ -608,6 +615,7 @@ def admin_payments(request):
             "type": _payment_type_label(p),
             "plot": memorial.plot_key if memorial else "—",
             "amount": p.amount,
+            "amount_display": _amount(p.amount),
             "method": p.get_method_display(),
         })
 
@@ -620,13 +628,14 @@ def admin_payments(request):
     method_breakdown = []
     for code, label in Payment.METHOD_CHOICES:
         row = method_map.get(code, {"count": 0, "total": 0})
-        total = float(row["total"] or 0)
-        pct = total / float(total_balance) * 100 if total_balance else 0
+        total = row["total"] or zero
+        pct = float(total) / float(total_balance) * 100 if total_balance else 0
         method_breakdown.append({
             "code": code,
             "label": label,
             "count": row["count"] or 0,
-            "total": total,
+            "total": float(total),
+            "total_display": _amount(total),
             "pct": round(pct, 1),
         })
 
@@ -641,14 +650,19 @@ def admin_payments(request):
             "type": _payment_type_label(latest),
             "plot": memorial.plot_key if memorial else "—",
             "amount": latest.amount,
+            "amount_display": _amount(latest.amount),
             "method": latest.get_method_display(),
         }
 
     return render(request, "pages/admin-payments.html", {
         "admin": admin,
         "total_balance": total_balance,
+        "total_balance_display": _amount(total_balance),
         "month_balance": month_balance,
+        "month_balance_display": _amount(month_balance),
         "pending_balance": pending_balance,
+        "pending_balance_display": _amount(pending_balance),
+        "page_total_display": _amount(page_total),
         "receipt_count": receipt_count,
         "transactions": transactions,
         "tx_count": len(transactions),
@@ -857,10 +871,10 @@ def admin_payments_export(request):
     story = _pdf_header(width, styles, "Payments Ledger", subtitle)
 
     latest_receipt_no = (payments[0].receipt_no if payments else None) or "—"
-    total_text = f"&#8369;{total_balance:,.2f}"
+    total_text = f"&#8369;{_amount(total_balance)}"
     story.append(_pdf_summary(width, styles, [
         ("TOTAL RECORDED", total_text),
-        ("RECEIPTS ISSUED", str(receipt_count)),
+        ("RECEIPTS ISSUED", f"{receipt_count:,}"),
         ("LATEST RECEIPT", latest_receipt_no),
         ("RUNNING BALANCE", total_text),
     ]))
@@ -890,7 +904,7 @@ def admin_payments_export(request):
             Paragraph(_payment_type_label(p), td),
             Paragraph(p.get_method_display() or "—", td),
             Paragraph(memorial.plot_key if memorial else "—", td),
-            Paragraph(f"&#8369;{p.amount:,.2f}", td_right),
+            Paragraph(f"&#8369;{_amount(p.amount)}", td_right),
         ])
 
     if not payments:
@@ -934,6 +948,10 @@ def _cluster_summary():
     )
 
 
+def _pct(part, whole):
+    return round(part / whole * 100) if whole else 0
+
+
 @never_cache
 def admin_vacancy(request):
     admin, denied = _authenticate(request)
@@ -943,6 +961,8 @@ def admin_vacancy(request):
     cluster_rows = _cluster_summary()
     total_plots = sum(row["total"] for row in cluster_rows)
     available_plots = sum(row["available"] for row in cluster_rows)
+    occupied_plots = total_plots - available_plots
+    vacancy_pct = _pct(available_plots, total_plots)
 
     clusters = []
     for row in cluster_rows:
@@ -953,8 +973,25 @@ def admin_vacancy(request):
             "total": row["total"],
             "available": row["available"],
             "occupied": occupied,
-            "pct": round(occupied / row["total"] * 100) if row["total"] else 0,
+            "pct": _pct(occupied, row["total"]),
+            "avail_pct": _pct(row["available"], row["total"]),
         })
+
+    top_clusters = sorted(
+        (c for c in clusters if c["available"]),
+        key=lambda c: (-c["available"], c["name"]),
+    )[:5]
+    most_vacant = top_clusters[0] if top_clusters else None
+
+    next_open = [
+        {"plot_key": r["plot_key"], "cluster": f"Cluster {r['cluster']}"}
+        for r in (
+            MemorialRecord.objects
+            .filter(status="vacant")
+            .order_by("cluster", "column_no", "row_no")
+            .values("cluster", "plot_key")[:8]
+        )
+    ]
 
     lookups = defaultdict(dict)
     max_row = max_col = 0
@@ -1005,9 +1042,14 @@ def admin_vacancy(request):
         "admin": admin,
         "total_plots": total_plots,
         "available_plots": available_plots,
-        "occupied_plots": total_plots - available_plots,
+        "occupied_plots": occupied_plots,
+        "vacancy_pct": vacancy_pct,
+        "occupancy_pct": 100 - vacancy_pct if total_plots else 0,
         "cluster_count": len(cluster_rows),
         "clusters": clusters,
+        "top_clusters": top_clusters,
+        "most_vacant": most_vacant,
+        "next_open": next_open,
         "cluster_grids": cluster_grids,
         "has_data": total_plots > 0,
         "max_row": max_row,
@@ -1026,7 +1068,8 @@ def admin_vacancy_export(request):
     total_plots = sum(row["total"] for row in cluster_rows)
     available_plots = sum(row["available"] for row in cluster_rows)
     occupied_plots = total_plots - available_plots
-    overall_pct = round(occupied_plots / total_plots * 100) if total_plots else 0
+    overall_pct = _pct(occupied_plots, total_plots)
+    vacancy_pct = _pct(available_plots, total_plots)
 
     buffer = io.BytesIO()
     doc = _pdf_document(buffer, "Manila South Cemetery — Vacancy Survey")
@@ -1043,6 +1086,7 @@ def admin_vacancy_export(request):
     story.append(_pdf_summary(width, styles, [
         ("TOTAL PLOTS", f"{total_plots:,}"),
         ("AVAILABLE", f"{available_plots:,}"),
+        ("VACANCY RATE", f"{vacancy_pct}%"),
         ("OCCUPIED", f"{occupied_plots:,}"),
         ("CLUSTERS", str(cluster_count)),
     ]))
@@ -1056,32 +1100,33 @@ def admin_vacancy_export(request):
         Paragraph("Columns", styles["th_right"]),
         Paragraph("Total Plots", styles["th_right"]),
         Paragraph("Available", styles["th_right"]),
+        Paragraph("Vacancy", styles["th_right"]),
         Paragraph("Occupied", styles["th_right"]),
         Paragraph("Occupancy", styles["th_right"]),
     ]]
 
     for row in cluster_rows:
         occupied = row["total"] - row["available"]
-        pct = round(occupied / row["total"] * 100) if row["total"] else 0
         rows.append([
             Paragraph(f"Cluster {row['cluster']}", td),
             Paragraph(str(row["columns"]), td_right),
             Paragraph(f"{row['total']:,}", td_right),
             Paragraph(f"{row['available']:,}", td_right),
+            Paragraph(f"{_pct(row['available'], row['total'])}%", td_right),
             Paragraph(f"{occupied:,}", td_right),
-            Paragraph(f"{pct}%", td_right),
+            Paragraph(f"{_pct(occupied, row['total'])}%", td_right),
         ])
 
     if not cluster_rows:
         rows.append(
             [Paragraph("No survey data loaded yet", td)]
-            + [Paragraph("—", td_right)] * 4
+            + [Paragraph("—", td_right)] * 5
             + [Paragraph("0%", td_right)]
         )
 
-    first = 70 * mm
-    rest = (width - first) / 5
-    story.append(_pdf_grid(rows, [first] + [rest] * 5, padding=8))
+    first = 60 * mm
+    rest = (width - first) / 6
+    story.append(_pdf_grid(rows, [first] + [rest] * 6, padding=8))
     story.append(Spacer(1, 6))
     story.append(_pdf_total_bar(width, styles, "OVERALL OCCUPANCY", f"{overall_pct}%"))
     story.append(Spacer(1, 14))
@@ -1225,17 +1270,112 @@ def admin_logs(request):
     })
 
 
-# ------------------------------------------------------------
-# Graves
-# ------------------------------------------------------------
 
-@never_cache
-def admin_graves(request):
-    admin, denied = _authenticate(request)
-    if denied:
-        return denied
+_FORM_KEYS = [
+    "cluster", "column_no", "row_no", "status", "name",
+    "birth_date", "death_date", "quote", "notes", "photo_url",
+    "payment_amount", "paid_on", "is_paid", "verified",
+]
 
-    records = MemorialRecord.objects.order_by("cluster", "column_no", "row_no")
+
+def _can_edit(admin):
+    """Viewers are read-only."""
+    return getattr(admin, "role", "") in ("admin", "staff")
+
+
+def _fmt(d):
+    return f"{d:%b} {d.day}, {d.year}" if d else ""
+
+
+def _long_date(d):
+    """Stored text format, e.g. 'November 12, 2018'. parse_human_date() reads it back."""
+    return f"{d:%B} {d.day}, {d.year}" if d else ""
+
+
+def _fmt_dt(dt):
+    if not dt:
+        return ""
+    if timezone.is_aware(dt):
+        dt = timezone.localtime(dt)
+    return dt.strftime("%b %d, %Y %I:%M %p")
+
+
+def _money(value):
+    return f"{value:,.2f}" if value is not None else ""
+
+
+def _record_payload(r):
+    """Everything the detail modal and the edit modal need for one record."""
+    payments = list(r.payments.all())   
+    total = sum((p.amount for p in payments), Decimal("0"))
+    birth = parse_human_date(r.birth_date)
+    death = parse_human_date(r.death_date)
+
+    return {
+        "id": r.id,
+        "plot_key": r.plot_key,
+        "position": r.position,
+        "cluster": r.cluster,
+        "column_no": r.column_no,
+        "row_no": r.row_no,
+        "status": r.status,
+        "status_label": r.get_status_display(),
+
+        "name": r.name,
+        "age": r.age_display,
+        "birth_text": r.birth_date,
+        "death_text": r.death_date,
+        "birth_iso": birth.isoformat() if birth else "",
+        "death_iso": death.isoformat() if death else "",
+        "birth_label": _fmt(birth) or r.birth_date,
+        "death_label": _fmt(death) or r.death_date,
+        "quote": r.quote,
+        "notes": r.notes,
+        "photo": r.photo_display,
+        "photo_url": r.photo_url,
+
+        "lease_term_label": r.lease_term_label,
+        "renewal_count": r.renewal_count,
+        "lease_start": _fmt(r.lease_start),
+        "lease_end": _fmt(r.lease_end_date),
+        "time_left": r.time_left_label,
+        "lease_status": r.lease_status,
+        "lease_status_label": r.lease_status_label,
+        "renewal_due": r.renewal_due,
+
+        "payment_status": r.payment_status_label,
+        "is_paid": r.is_paid,
+        "paid_on": _fmt(r.paid_on),
+        "payment_amount": _money(r.payment_amount),
+        "total_paid": _money(total),
+        "payment_count": len(payments),
+        "payments": [
+            {
+                "receipt_no": p.receipt_no,
+                "paid_on": _fmt(p.paid_on),
+                "amount": _money(p.amount),
+                "method": p.get_method_display(),
+                "reference_no": p.reference_no,
+                "recorded_by": p.recorded_by.full_name if p.recorded_by else "",
+            }
+            for p in payments
+        ],
+
+        "verified": r.verified,
+        "created_by": r.created_by.full_name if r.created_by else "",
+        "created_at": _fmt_dt(r.created_at),
+        "updated_by": r.updated_by.full_name if r.updated_by else "",
+        "updated_at": _fmt_dt(r.updated_at),
+    }
+
+
+def _graves_context(request, admin):
+    records = (
+        MemorialRecord.objects
+        .select_related("created_by", "updated_by")
+        .prefetch_related("payments__recorded_by")
+        .order_by("cluster", "column_no", "row_no")
+    )
 
     query = request.GET.get("q", "").strip()
     if query:
@@ -1245,88 +1385,218 @@ def admin_graves(request):
     if status_filter in STATUS_CHOICES:
         records = records.filter(status=status_filter)
 
-    context = {
+    records = list(records)
+
+    return {
         "admin": admin,
         "is_admin_role": _is_administrator(admin),
+        "can_edit": _can_edit(admin),
         "records": records,
+        "records_data": {str(r.id): _record_payload(r) for r in records},
         "query": query,
         "status_filter": status_filter,
+        "today": date.today(),
         "error": None,
         "success": None,
-        "open_modal": False,
+        "ui_state": {"open": "", "edit_id": None},
+        "form_data": {},
     }
+
+
+def _graves_fail(request, context, message, mode, record_id=None):
+    """Re-render the page with the modal open and the typed values restored."""
+    context["error"] = message
+    context["ui_state"] = {"open": mode, "edit_id": record_id}
+    context["form_data"] = {k: request.POST.get(k, "") for k in _FORM_KEYS}
+    return render(request, "pages/admin-graves.html", context)
+
+
+def _parse_record_form(post):
+    """
+    Read and check the plot / deceased fields.
+    Returns (data, None) on success or (None, "error message").
+    Dates arrive from the calendar as YYYY-MM-DD and are stored as 'November 12, 2018'.
+    """
+    try:
+        cluster = int(post.get("cluster", 0))
+        column_no = int(post.get("column_no", 0))
+        row_no = int(post.get("row_no", 0))
+    except (TypeError, ValueError):
+        return None, "Cluster, column, and row must be numbers."
+
+    if min(cluster, column_no, row_no) < 1:
+        return None, "Cluster, column, and row must be positive numbers."
+
+    status = post.get("status", "occupied")
+    if status not in STATUS_CHOICES:
+        status = "occupied"
+
+    birth = death = None
+    if status != "vacant":
+        birth_raw = post.get("birth_date", "").strip()
+        death_raw = post.get("death_date", "").strip()
+
+        if birth_raw:
+            birth = parse_human_date(birth_raw)
+            if not birth:
+                return None, "The birth date is not a valid date."
+        if death_raw:
+            death = parse_human_date(death_raw)
+            if not death:
+                return None, "The death date is not a valid date."
+
+        today = date.today()
+        if birth and birth > today:
+            return None, "The birth date cannot be in the future."
+        if death and death > today:
+            return None, "The death date cannot be in the future."
+        if birth and death and birth > death:
+            return None, "The death date cannot be before the birth date."
+        if status == "occupied" and not death:
+            return None, "An occupied plot needs a death date so the lease can be worked out."
+
+    data = {
+        "plot_key": f"CL{cluster}-C{column_no}-R{row_no}",
+        "fields": {
+            "cluster": cluster,
+            "column_no": column_no,
+            "row_no": row_no,
+            "status": status,
+            "name": post.get("name", "").strip(),
+            "birth_date": _long_date(birth),
+            "death_date": _long_date(death),
+            "quote": post.get("quote", "").strip(),
+            "notes": post.get("notes", "").strip(),
+            "photo_url": post.get("photo_url", "").strip(),
+            "verified": post.get("verified") == "on",
+        },
+    }
+    return data, None
+
+
+def _apply_payment_fields(record, post):
+    """Copy the 'first lease paid' fields onto the record. Returns an error message or None."""
+    if post.get("is_paid") != "on":
+        return None
+
+    record.is_paid = True
+
+    amount_raw = post.get("payment_amount", "").strip()
+    if amount_raw:
+        try:
+            record.payment_amount = Decimal(amount_raw)
+        except InvalidOperation:
+            return "The payment amount is not a valid number."
+
+    paid_raw = post.get("paid_on", "").strip()
+    if paid_raw:
+        try:
+            record.paid_on = datetime.strptime(paid_raw, "%Y-%m-%d").date()
+        except ValueError:
+            return "The paid-on date is not a valid date."
+    return None
+
+
+@never_cache
+def admin_graves(request):
+    admin, denied = _authenticate(request)
+    if denied:
+        return denied
+
+    context = _graves_context(request, admin)
 
     if request.method != "POST":
         return render(request, "pages/admin-graves.html", context)
 
-    def fail(message):
-        context["error"] = message
-        context["open_modal"] = True
-        return render(request, "pages/admin-graves.html", context)
+    if not _can_edit(admin):
+        return _graves_fail(request, context, "Your account has read-only access.", "add")
 
-    try:
-        cluster = int(request.POST.get("cluster", 0))
-        column_no = int(request.POST.get("column_no", 0))
-        row_no = int(request.POST.get("row_no", 0))
-    except (TypeError, ValueError):
-        return fail("Cluster, column, and row must be numbers.")
+    data, error = _parse_record_form(request.POST)
+    if error:
+        return _graves_fail(request, context, error, "add")
 
-    if min(cluster, column_no, row_no) < 1:
-        return fail("Cluster, column, and row must be positive numbers.")
+    if MemorialRecord.objects.filter(plot_key=data["plot_key"]).exists():
+        return _graves_fail(request, context, f"The plot {data['plot_key']} already has a record.", "add")
 
-    plot_key = f"CL{cluster}-C{column_no}-R{row_no}"
-    if MemorialRecord.objects.filter(plot_key=plot_key).exists():
-        return fail(f"The plot {plot_key} already has a record.")
+    record = MemorialRecord(**data["fields"], created_by=admin, updated_by=admin)
 
-    status = request.POST.get("status", "occupied")
-    if status not in STATUS_CHOICES:
-        status = "occupied"
-
-    record = MemorialRecord(
-        cluster=cluster,
-        column_no=column_no,
-        row_no=row_no,
-        status=status,
-        name=request.POST.get("name", "").strip(),
-        birth_date=request.POST.get("birth_date", "").strip(),
-        death_date=request.POST.get("death_date", "").strip(),
-        quote=request.POST.get("quote", "").strip(),
-        notes=request.POST.get("notes", "").strip(),
-        is_paid=request.POST.get("is_paid") == "on",
-        verified=request.POST.get("verified") == "on",
-        photo_url=request.POST.get("photo_url", "").strip(),
-        created_by=admin,
-        updated_by=admin,
-    )
-
-    lease_years = request.POST.get("lease_years")
-    if lease_years:
-        try:
-            record.lease_years = int(lease_years)
-        except ValueError:
-            pass
-
-    payment_amount = request.POST.get("payment_amount")
-    if payment_amount:
-        try:
-            record.payment_amount = Decimal(payment_amount)
-        except InvalidOperation:
-            pass
-
-    paid_on = request.POST.get("paid_on", "").strip()
-    if paid_on:
-        try:
-            record.paid_on = datetime.strptime(paid_on, "%Y-%m-%d").date()
-        except ValueError:
-            pass
+    error = _apply_payment_fields(record, request.POST)
+    if error:
+        return _graves_fail(request, context, error, "add")
 
     if request.FILES.get("photo"):
         record.photo = request.FILES["photo"]
 
-    record.save()
+    try:
+        record.save()   
+    except ValidationError as e:
+        return _graves_fail(request, context, " ".join(e.messages), "add")
 
     _log_action(
         "record_added",
+        actor=admin,
+        note=f"{record.plot_key} · {record.name or 'Vacant'}",
+    )
+    return redirect("admin-graves")
+
+
+@never_cache
+def admin_grave_update(request, record_id):
+    admin, denied = _authenticate(request)
+    if denied:
+        return denied
+
+    if request.method != "POST" or not _can_edit(admin):
+        return redirect("admin-graves")
+
+    record = MemorialRecord.objects.filter(pk=record_id).first()
+    if record is None:
+        return redirect("admin-graves")
+
+    context = _graves_context(request, admin)
+
+    data, error = _parse_record_form(request.POST)
+    if error:
+        return _graves_fail(request, context, error, "edit", record.id)
+
+    clash = (
+        MemorialRecord.objects
+        .filter(plot_key=data["plot_key"])
+        .exclude(pk=record.pk)
+        .exists()
+    )
+    if clash:
+        return _graves_fail(
+            request, context, f"The plot {data['plot_key']} already has a record.", "edit", record.id,
+        )
+
+    fields = data["fields"]
+
+    if fields["status"] != "vacant":
+        for key in ("birth_date", "death_date"):
+            old = getattr(record, key)
+            if not fields[key] and old and not parse_human_date(old):
+                fields[key] = old
+
+    for key, value in fields.items():
+        setattr(record, key, value)
+    record.updated_by = admin
+
+    if not record.is_paid:
+        error = _apply_payment_fields(record, request.POST)
+        if error:
+            return _graves_fail(request, context, error, "edit", record.id)
+
+    if request.FILES.get("photo"):
+        record.photo = request.FILES["photo"]
+
+    try:
+        record.save()
+    except ValidationError as e:
+        return _graves_fail(request, context, " ".join(e.messages), "edit", record.id)
+
+    _log_action(
+        "record_updated",
         actor=admin,
         note=f"{record.plot_key} · {record.name or 'Vacant'}",
     )
@@ -1353,6 +1623,10 @@ def admin_grave_delete(request, record_id):
     )
     record.delete()
     return redirect("admin-graves")
+
+
+
+
 
 
 # ------------------------------------------------------------

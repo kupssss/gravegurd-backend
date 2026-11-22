@@ -209,7 +209,7 @@
                 </div>
                 <div class="kpi">
                     <div class="kpi-label">Payments Received (YTD)</div>
-                    <div class="kpi-value">₱{{ payments_this_year|default:"0" }}</div>
+                    <div class="kpi-value">₱{{ payments_this_year|default:0|floatformat:"2g" }}</div>
                     <div class="kpi-foot">
                         {% if payments_this_year %}
                             <span class="kpi-delta positive">collected</span>
@@ -373,22 +373,22 @@
                 </div>
 
                 <div class="vacancy-grid">
-    {% for cluster in vacancy_snapshot %}
-    <div class="vacancy-cluster">
-        <div class="vc-head">
-            <span class="vc-num">{{ cluster.name }}</span>
-            <span class="vc-pct">{{ cluster.pct }}%</span>
-        </div>
-        <div class="vc-bar">
-            <spanstyle="width: {{ cluster.occupied_pct }}%"></span>
-        </div>
-        <div class="vc-detail">
-            <span>{{ cluster.available }} available</span>
-            <span>{{ cluster.total }} total</span>
-        </div>
-    </div>
-    {% endfor %}
-</div>
+                    {% for cluster in vacancy_snapshot %}
+                    <div class="vacancy-cluster">
+                        <div class="vc-head">
+                            <span class="vc-num">{{ cluster.name }}</span>
+                            <span class="vc-pct">{{ cluster.pct }}%</span>
+                        </div>
+                        <div class="vc-bar">
+                            <spanstyle="width: {{ cluster.occupied_pct }}%"></span>
+                        </div>
+                        <div class="vc-detail">
+                            <span>{{ cluster.available }} available</span>
+                            <span>{{ cluster.total }} total</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
                 {% else %}
                 <div class="empty-state">
                     <div class="empty-mark">!</div>

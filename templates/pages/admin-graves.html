@@ -14,6 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/admin-homepage.css' %}">
     <link rel="stylesheet" href="{% static 'css/admin-graves.css' %}">
+    <link rel="stylesheet" href="{% static 'css/admin-graves-extra.css' %}">
 </head>
 <body>
 
@@ -127,8 +128,10 @@
                     <p class="page-desc">
                         Every grave recorded at Manila South Cemetery. Each row is a
                         plot address, a name, and the lease that keeps it in trust.
+                        Click a row to see the full record.
                     </p>
                 </div>
+                {% if can_edit %}
                 <div class="page-head-actions">
                     <button type="button" class="btn-primary" id="openGraveModal">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
@@ -137,14 +140,8 @@
                         Add Memorial Record
                     </button>
                 </div>
+                {% endif %}
             </div>
-
-            {% if error %}
-            <div class="form-error">
-                <strong>Could not save the record.</strong>
-                <p>{{ error }}</p>
-            </div>
-            {% endif %}
 
             <form class="search-bar" method="get" action="{% url 'admin-graves' %}">
                 <div class="search-input">
@@ -197,7 +194,7 @@
                         </thead>
                         <tbody>
                             {% for record in records %}
-                            <tr>
+                            <tr class="row-clickable" data-record-id="{{ record.id }}" tabindex="0" title="Click to view the full record">
                                 <td class="col-plot">{{ record.plot_key }}</td>
                                 <td class="col-name">
                                     {% if record.name %}{{ record.name }}{% else %}<span class="text-muted">Vacant plot</span>{% endif %}
@@ -205,7 +202,7 @@
                                 <td class="col-age">
                                     {% if record.age_display %}
                                         {% if record.age_display == "?" %}
-                                            <span class="text-warning" title="Birth or death date cannot be parsed. Edit to fix.">?</span>
+                                            <span class="text-warning" title="Birth or death date cannot be read. Edit to fix.">?</span>
                                         {% else %}
                                             {{ record.age_display }}
                                         {% endif %}
@@ -217,8 +214,19 @@
                                     <span class="status-tag status-{{ record.status }}">{{ record.get_status_display }}</span>
                                 </td>
                                 <td class="col-lease">
-                                    {% if record.lease_years %}
-                                        <span class="lease-tag lease-{{ record.lease_status }}">{{ record.lease_years }} yr</span>
+                                    {% if record.status == "vacant" %}
+                                        <span class="text-muted">—</span>
+                                    {% elif record.lease_end_date %}
+                                        <div class="lease-stack">
+                                            <span class="lease-tag lease-{{ record.lease_status }}">{{ record.lease_term_label }}</span>
+                                            <span class="lease-left">{{ record.time_left_label }}</span>
+                                            <span class="lease-end">until {{ record.lease_end_date|date:"M j, Y" }}</span>
+                                        </div>
+                                    {% elif record.lease_years %}
+                                        <div class="lease-stack">
+                                            <span class="lease-tag lease-{{ record.lease_status }}">{{ record.lease_years }} yr</span>
+                                            <span class="lease-end text-warning">No readable death date</span>
+                                        </div>
                                     {% else %}
                                         <span class="text-muted">—</span>
                                     {% endif %}
@@ -226,7 +234,9 @@
                                 <td class="col-payment">
                                     {% if record.status == "vacant" %}
                                         <span class="text-muted">—</span>
-                                    {% elif record.is_paid %}
+                                    {% elif record.renewal_due %}
+                                        <span class="payment-tag payment-due">Renewal due</span>
+                                    {% elif record.payment_status_label == "Paid" %}
                                         <span class="payment-tag payment-paid">Paid</span>
                                     {% else %}
                                         <span class="payment-tag payment-unpaid">Unpaid</span>
@@ -240,10 +250,15 @@
                                     {% endif %}
                                 </td>
                                 <td class="col-actions">
+                                    {% if can_edit %}
+                                    <button type="button" class="btn-edit" data-edit-id="{{ record.id }}">Edit</button>
+                                    {% endif %}
+                                    {% if is_admin_role %}
                                     <form method="post" action="{% url 'admin-grave-delete' record.id %}" class="inline-form" onsubmit="return confirm('Delete the record for {{ record.plot_key }}? This cannot be undone.');">
                                         {% csrf_token %}
                                         <button type="submit" class="btn-remove">Delete</button>
                                     </form>
+                                    {% endif %}
                                 </td>
                             </tr>
                             {% endfor %}
@@ -258,9 +273,11 @@
                         When the first grave is entered, it will appear here, one plot
                         at a time, signed by the person who entered it.
                     </p>
+                    {% if can_edit %}
                     <button type="button" class="btn-primary empty-action" id="openGraveModalFromEmpty">
                         Add the first record
                     </button>
+                    {% endif %}
                 </div>
                 {% endif %}
             </div>
@@ -271,16 +288,54 @@
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
 </div>
 
+
+<!-- ============================================================
+     DETAIL MODAL (click a row)
+     ============================================================ -->
+<div class="modal-overlay" id="detailModal" aria-hidden="true">
+    <div class="modal-card modal-card-lg detail-card" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+        <header class="modal-head">
+            <span class="modal-eyebrow" id="detailEyebrow"></span>
+            <h2 class="modal-title" id="detailTitle"></h2>
+            <button type="button" class="modal-close" id="closeDetailModal" aria-label="Close">×</button>
+        </header>
+
+        <div class="detail-body" id="detailBody" data-payments-url="{% url 'admin-payments' %}"></div>
+
+        <div class="modal-actions">
+            <button type="button" class="btn-cancel" id="detailClose">Close</button>
+            {% if can_edit %}
+            <button type="button" class="btn-primary" id="detailEdit">Edit record</button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+
+<!-- ============================================================
+     ADD / UPDATE MODAL (one form, used for both)
+     ============================================================ -->
+{% if can_edit %}
 <div class="modal-overlay" id="graveModal" aria-hidden="true">
     <div class="modal-card modal-card-lg" role="dialog" aria-modal="true" aria-labelledby="graveModalTitle">
         <header class="modal-head">
-            <span class="modal-eyebrow">NEW MEMORIAL RECORD</span>
+            <span class="modal-eyebrow" id="formEyebrow">NEW MEMORIAL RECORD</span>
             <h2 class="modal-title" id="graveModalTitle">Add to the ledger</h2>
             <button type="button" class="modal-close" id="closeGraveModal" aria-label="Close">×</button>
         </header>
 
-        <form class="modal-form" method="post" action="{% url 'admin-graves' %}" enctype="multipart/form-data" id="graveForm">
+        <form class="modal-form" method="post" action="{% url 'admin-graves' %}"
+              enctype="multipart/form-data" id="graveForm"
+              data-add-url="{% url 'admin-graves' %}"
+              data-update-url="{% url 'admin-grave-update' 987654321 %}">
             {% csrf_token %}
+
+            {% if error %}
+            <div class="form-error modal-error">
+                <strong>Could not save the record.</strong>
+                <p>{{ error }}</p>
+            </div>
+            {% endif %}
 
             <div class="modal-section">
                 <h3 class="modal-section-title">Plot address</h3>
@@ -307,7 +362,8 @@
                     </select>
                     <span class="field-hint">
                         If Vacant, only the cluster, column, and row are needed.
-                        Everything else is optional and will be left blank.
+                        Everything else is left blank. Changing an existing record to
+                        Vacant erases its details.
                     </span>
                 </div>
             </div>
@@ -321,13 +377,13 @@
                 <div class="modal-field-row">
                     <div class="field">
                         <label for="birth_date">Birth date</label>
-                        <input type="text" id="birth_date" name="birth_date" placeholder="March 4, 1942">
-                        <span class="field-hint">Free text. Parsed for the age.</span>
+                        <input type="date" id="birth_date" name="birth_date" max="{{ today|date:'Y-m-d' }}">
+                        <span class="field-hint" id="birthHint" data-default="Pick from the calendar. Used to work out the age.">Pick from the calendar. Used to work out the age.</span>
                     </div>
                     <div class="field">
                         <label for="death_date">Death date</label>
-                        <input type="text" id="death_date" name="death_date" placeholder="November 12, 2018">
-                        <span class="field-hint">Paid on is set to 5 days after this.</span>
+                        <input type="date" id="death_date" name="death_date" max="{{ today|date:'Y-m-d' }}">
+                        <span class="field-hint" id="deathHint" data-default="The lease starts 5 days after this date and is worked out automatically.">The lease starts 5 days after this date and is worked out automatically.</span>
                     </div>
                 </div>
                 <div class="field">
@@ -345,6 +401,7 @@
                 <div class="field">
                     <label for="photo">Upload from this device</label>
                     <input type="file" id="photo" name="photo" accept="image/*">
+                    <span class="field-hint" id="photoHint"></span>
                 </div>
                 <div class="field">
                     <label for="photo_url">Or paste a Google Drive link</label>
@@ -355,33 +412,34 @@
 
             <div class="modal-section" data-section="lease">
                 <h3 class="modal-section-title">Lease and payment</h3>
-                <div class="modal-field-row">
-                    <div class="field">
-                        <label for="lease_years">Lease years</label>
-                        <select id="lease_years" name="lease_years">
-                            <option value="">—</option>
-                            <option value="5">5 years</option>
-                            <option value="4">4 years</option>
-                            <option value="3">3 years</option>
-                            <option value="2">2 years</option>
-                            <option value="1">1 year</option>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="payment_amount">Payment amount (₱)</label>
-                        <input type="number" id="payment_amount" name="payment_amount" step="0.01" value="5000.00">
-                    </div>
+
+                <div class="lease-auto" id="leasePreview">
+                    Pick a death date to see the lease term and the time left.
                 </div>
-                <div class="field">
-                    <label for="paid_on">Paid on (optional)</label>
-                    <input type="date" id="paid_on" name="paid_on">
-                    <span class="field-hint">Leave blank to auto-set to 5 days after the death date.</span>
+
+                <div id="paymentFields">
+                    <div class="modal-field-row">
+                        <div class="field">
+                            <label for="payment_amount">Payment amount (₱)</label>
+                            <input type="number" id="payment_amount" name="payment_amount" step="0.01" min="0.01" value="5000.00">
+                        </div>
+                        <div class="field">
+                            <label for="paid_on">Paid on (optional)</label>
+                            <input type="date" id="paid_on" name="paid_on" max="{{ today|date:'Y-m-d' }}">
+                            <span class="field-hint">Leave blank to use 5 days after the death date.</span>
+                        </div>
+                    </div>
+                    <label class="checkbox">
+                        <input type="checkbox" name="is_paid">
+                        <span class="checkbox-mark"></span>
+                        <span class="checkbox-text">The first lease has been paid</span>
+                    </label>
                 </div>
-                <label class="checkbox">
-                    <input type="checkbox" name="is_paid">
-                    <span class="checkbox-mark"></span>
-                    <span class="checkbox-text">This record has been paid</span>
-                </label>
+                <p class="field-hint" id="paymentNote" style="display:none;">
+                    This record already has a payment. Renewals and further payments are
+                    recorded on the Payments page, where each one is checked and given a receipt.
+                </p>
+
                 <label class="checkbox">
                     <input type="checkbox" name="verified">
                     <span class="checkbox-mark"></span>
@@ -391,35 +449,19 @@
 
             <div class="modal-actions">
                 <button type="button" class="btn-cancel" id="cancelGraveModal">Cancel</button>
-                <button type="submit" class="btn-primary">Save Record</button>
+                <button type="submit" class="btn-primary" id="formSubmit">Save Record</button>
             </div>
         </form>
     </div>
 </div>
+{% endif %}
+
+{{ records_data|json_script:"recordsData" }}
+{{ ui_state|json_script:"uiState" }}
+{{ form_data|json_script:"formData" }}
 
 <script src="{% static 'js/admin-homepage.js' %}"></script>
 <script src="{% static 'js/admin-graves.js' %}"></script>
-
-<script>
-(function () {
-    'use strict';
-    var form = document.getElementById('graveForm');
-    if (!form) return;
-
-    var statusSelect = form.querySelector('#status');
-    var hideableSections = form.querySelectorAll('[data-section]');
-
-    function updateVisibility() {
-        var isVacant = statusSelect.value === 'vacant';
-        hideableSections.forEach(function (section) {
-            section.style.display = isVacant ? 'none' : '';
-        });
-    }
-
-    statusSelect.addEventListener('change', updateVisibility);
-    updateVisibility();
-})();
-</script>
 
 </body>
 </html>

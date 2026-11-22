@@ -178,67 +178,121 @@
                 </div>
             </div>
 
+            <!-- Vacancy highlight -->
+            <section class="vacancy-hero">
+                <div class="vh-main">
+                    <span class="vh-eyebrow">OPEN GROUND</span>
+                    <div class="vh-figure">
+                        <span class="vh-number">{{ available_plots|default:0|floatformat:"0g" }}</span>
+                        <span class="vh-unit">plot{{ available_plots|pluralize }} available</span>
+                    </div>
+                    <p class="vh-note">
+                        {% if has_data %}
+                            {{ vacancy_pct }}% of the {{ total_plots|floatformat:"0g" }} surveyed plots are vacant
+                            and may be assigned.
+                        {% else %}
+                            No plots surveyed yet. Vacancies will be counted here once records are imported.
+                        {% endif %}
+                    </p>
+                    {% if available_plots %}
+                    <a href="#plotSurvey" class="vh-link" id="vhShowMap">Show available plots on the map &rarr;</a>
+                    {% endif %}
+                </div>
+
+                <div class="vh-gauge">
+                    <div class="vh-gauge-head">
+                        <span class="vh-gauge-label">Vacancy rate</span>
+                        <span class="vh-gauge-value">{{ vacancy_pct }}%</span>
+                    </div>
+                    <div class="vh-bar"><spanstyle="width: {{ vacancy_pct }}%"></span></div>
+                    <div class="vh-gauge-foot">
+                        <span>{{ available_plots|default:0|floatformat:"0g" }} vacant</span>
+                        <span>{{ occupied_plots|default:0|floatformat:"0g" }} occupied</span>
+                    </div>
+                </div>
+
+                <div class="vh-aside">
+                    <span class="vh-aside-label">Most vacant cluster</span>
+                    {% if most_vacant %}
+                        <span class="vh-aside-value">{{ most_vacant.name }}</span>
+                        <span class="vh-aside-meta">
+                            {{ most_vacant.available|floatformat:"0g" }} of {{ most_vacant.total|floatformat:"0g" }} plots open
+                        </span>
+                    {% else %}
+                        <span class="vh-aside-value">—</span>
+                        <span class="vh-aside-meta">no vacancies recorded</span>
+                    {% endif %}
+                </div>
+            </section>
+
             <!-- Survey summary strip -->
             <div class="survey-strip">
                 <div class="survey-cell">
                     <span class="survey-label">Total Plots</span>
-                    <span class="survey-value">{{ total_plots|default:"0" }}</span>
+                    <span class="survey-value">{{ total_plots|default:0|floatformat:"0g" }}</span>
                     <span class="survey-meta">across all clusters</span>
                 </div>
                 <div class="survey-divider"></div>
-                <div class="survey-cell">
+                <div class="survey-cell survey-cell-highlight">
                     <span class="survey-label">Available</span>
-                    <span class="survey-value survey-value-avail">{{ available_plots|default:"0" }}</span>
+                    <span class="survey-value survey-value-avail">{{ available_plots|default:0|floatformat:"0g" }}</span>
                     <span class="survey-meta">open for use</span>
                 </div>
                 <div class="survey-divider"></div>
                 <div class="survey-cell">
                     <span class="survey-label">Occupied</span>
-                    <span class="survey-value survey-value-occ">{{ occupied_plots|default:"0" }}</span>
+                    <span class="survey-value survey-value-occ">{{ occupied_plots|default:0|floatformat:"0g" }}</span>
                     <span class="survey-meta">in use</span>
                 </div>
                 <div class="survey-divider"></div>
                 <div class="survey-cell">
                     <span class="survey-label">Clusters</span>
-                    <span class="survey-value">{{ cluster_count|default:"0" }}</span>
+                    <span class="survey-value">{{ cluster_count|default:0|floatformat:"0g" }}</span>
                     <span class="survey-meta">mapped</span>
                 </div>
             </div>
 
-            <!-- Main two-col: map left, stamp + rules right -->
+            <!-- Main two-col: map left, vacancy lists + rules right -->
             <div class="map-grid">
 
                 <!-- LEFT: the survey map -->
-                <div class="panel panel-map">
+                <div class="panel panel-map" id="plotSurvey">
                     <header class="panel-head">
                         <div>
                             <span class="panel-eyebrow">PLOT SURVEY · GROUND VIEW</span>
                             <h2 class="panel-title">The cemetery, plot by plot</h2>
                         </div>
-                        <div class="map-legend">
-                            <span class="map-legend-item">
-                                <span class="map-mark map-mark-avail"></span>
-                                Available
-                            </span>
-                            <span class="map-legend-item">
-                                <span class="map-mark map-mark-occ"></span>
-                                Occupied
-                            </span>
-                            <span class="map-legend-item">
-                                <span class="map-mark map-mark-unk"></span>
-                                Unsurveyed
-                            </span>
+                        <div class="map-tools">
+                            <div class="map-filter" role="group" aria-label="Map filter">
+                                <button type="button" class="map-filter-btn active" data-filter="all">All plots</button>
+                                <button type="button" class="map-filter-btn" data-filter="available">Available only</button>
+                            </div>
+                            <div class="map-legend">
+                                <span class="map-legend-item">
+                                    <span class="map-mark map-mark-avail"></span>
+                                    Available
+                                </span>
+                                <span class="map-legend-item">
+                                    <span class="map-mark map-mark-occ"></span>
+                                    Occupied
+                                </span>
+                                <span class="map-legend-item">
+                                    <span class="map-mark map-mark-unk"></span>
+                                    Unsurveyed
+                                </span>
+                            </div>
                         </div>
                     </header>
 
-                    <div class="map-canvas">
+                    <div class="map-canvas" id="mapCanvas">
                         {% if has_data %}
                             {% for grid in cluster_grids %}
                             <div class="cluster-map-block">
                                 <div class="cluster-map-head">
                                     <span class="cluster-map-name">{{ grid.cluster_name }}</span>
                                     <span class="cluster-map-meta">
-                                       ( {{ grid.available }} available )· {{ grid.total }} total
+                                        <span class="cluster-avail-badge{% if not grid.available %} is-zero{% endif %}">{{ grid.available|floatformat:"0g" }} available</span>
+                                        <span>{{ grid.total|floatformat:"0g" }} total</span>
                                     </span>
                                 </div>
                                 <div class="plot-grid" role="grid"
@@ -260,7 +314,7 @@
                             <div class="map-foot">
                                 <span class="map-foot-label">Ground coordinates</span>
                                 <span class="map-foot-value">
-                                    {{ total_plots }} plot{{ total_plots|pluralize }} · {{ cluster_count }} cluster{{ cluster_count|pluralize }}
+                                    {{ total_plots|floatformat:"0g" }} plot{{ total_plots|pluralize }} · {{ cluster_count }} cluster{{ cluster_count|pluralize }}
                                 </span>
                             </div>
                         {% else %}
@@ -281,7 +335,7 @@
                     </div>
                 </div>
 
-                <!-- RIGHT: legend and rules -->
+                <!-- RIGHT: vacancy lists, legend and rules -->
                 <div class="side-stack">
 
                     <div class="panel">
@@ -337,6 +391,58 @@
 
             </div>
 
+            <!-- Vacancy lists -->
+            <div class="vacancy-lists">
+                <div class="panel panel-vacancy">
+                    <header class="panel-head">
+                        <div>
+                            <span class="panel-eyebrow">WHERE SPACE REMAINS</span>
+                            <h2 class="panel-title">Clusters with the most vacancy</h2>
+                        </div>
+                    </header>
+                    {% if top_clusters %}
+                    <ol class="rank-list">
+                        {% for c in top_clusters %}
+                        <li class="rank-row">
+                            <span class="rank-no">{{ forloop.counter }}</span>
+                            <div class="rank-body">
+                                <div class="rank-head">
+                                    <span class="rank-name">{{ c.name }}</span>
+                                    <span class="rank-count">{{ c.available|floatformat:"0g" }} open</span>
+                                </div>
+                                <div class="rank-bar"><spanstyle="width: {{ c.avail_pct }}%"></span></div>
+                                <span class="rank-meta">{{ c.avail_pct }}% of {{ c.total|floatformat:"0g" }} plots</span>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ol>
+                    {% else %}
+                    <div class="rank-empty">No vacant plots recorded.</div>
+                    {% endif %}
+                </div>
+
+                <div class="panel panel-vacancy">
+                    <header class="panel-head">
+                        <div>
+                            <span class="panel-eyebrow">READY TO ASSIGN</span>
+                            <h2 class="panel-title">Next open plots</h2>
+                        </div>
+                    </header>
+                    {% if next_open %}
+                    <ul class="open-list">
+                        {% for p in next_open %}
+                        <li class="open-row">
+                            <span class="open-key">{{ p.plot_key }}</span>
+                            <span class="open-cluster">{{ p.cluster }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <div class="rank-empty">No open plots to assign.</div>
+                    {% endif %}
+                </div>
+            </div>
+
             <!-- Cluster ledger -->
             <div class="panel">
                 <header class="panel-head">
@@ -355,23 +461,23 @@
                                 <th class="col-plots">Total Plots</th>
                                 <th class="col-avail">Available</th>
                                 <th class="col-occ">Occupied</th>
-                                <th class="col-bar">Occupancy</th>
+                                <th class="col-bar">Vacancy</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% if clusters %}
                                 {% for cluster in clusters %}
-                                <tr>
+                                <tr{% if cluster.available %} class="row-has-vacancy"{% endif %}>
                                     <td class="col-cluster">{{ cluster.name }}</td>
                                     <td class="col-columns">{{ cluster.columns }}</td>
-                                    <td class="col-plots">{{ cluster.total }}</td>
-                                    <td class="col-avail">{{ cluster.available }}</td>
-                                    <td class="col-occ">{{ cluster.occupied }}</td>
+                                    <td class="col-plots">{{ cluster.total|floatformat:"0g" }}</td>
+                                    <td class="col-avail">{{ cluster.available|floatformat:"0g" }}</td>
+                                    <td class="col-occ">{{ cluster.occupied|floatformat:"0g" }}</td>
                                     <td class="col-bar">
                                         <div class="bar-track">
-                                            <div class="bar-fill"style="width: {{ cluster.pct }}%"></div>
+                                            <div class="bar-fill bar-fill-avail"style="width: {{ cluster.avail_pct }}%"></div>
                                         </div>
-                                        <span class="bar-pct">{{ cluster.pct }}%</span>
+                                        <span class="bar-pct">{{ cluster.avail_pct }}%</span>
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -385,7 +491,7 @@
                                     <td class="col-occ">—</td>
                                     <td class="col-bar">
                                         <div class="bar-track">
-                                            <div class="bar-fill" style="width: 0%"></div>
+                                            <div class="bar-fill bar-fill-avail" style="width: 0%"></div>
                                         </div>
                                         <span class="bar-pct">0%</span>
                                     </td>
@@ -422,6 +528,33 @@
 
 </div>
 
+<script>
+(function () {
+    var canvas = document.getElementById('mapCanvas');
+    var buttons = document.querySelectorAll('.map-filter-btn');
+    if (!canvas || !buttons.length) return;
+
+    function setFilter(value) {
+        canvas.classList.toggle('show-available-only', value === 'available');
+        buttons.forEach(function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-filter') === value);
+        });
+    }
+
+    buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            setFilter(btn.getAttribute('data-filter'));
+        });
+    });
+
+    var showMap = document.getElementById('vhShowMap');
+    if (showMap) {
+        showMap.addEventListener('click', function () {
+            setFilter('available');
+        });
+    }
+})();
+</script>
 <script src="{% static 'js/admin-vacancy.js' %}"></script>
 </body>
 </html>

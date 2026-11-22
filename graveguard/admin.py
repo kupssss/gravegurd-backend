@@ -1,6 +1,16 @@
 from django.contrib import admin
+
 from .models import AdminCredential, AdminLog, MemorialRecord, Payment
 
+
+def _current_admin(request):
+    """Match the logged-in Django user to an AdminCredential by username."""
+    return AdminCredential.objects.filter(username=request.user.username).first()
+
+
+# ============================================================
+# ADMIN CREDENTIAL
+# ============================================================
 
 @admin.register(AdminCredential)
 class AdminCredentialAdmin(admin.ModelAdmin):
@@ -22,50 +32,108 @@ class AdminCredentialAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
 
+# ============================================================
+# PAYMENT (inline on the memorial page, read-only)
+# ============================================================
+
+class PaymentInline(admin.TabularInline):
+    model = Payment
+    extra = 0
+    can_delete = False
+    fields = ("receipt_no", "paid_on", "amount", "method", "reference_no", "recorded_by")
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+# ============================================================
+# MEMORIAL RECORD
+# ============================================================
+
 @admin.register(MemorialRecord)
 class MemorialRecordAdmin(admin.ModelAdmin):
     list_display = (
         "plot_key", "name", "cluster", "column_no", "row_no",
-        "status", "lease_years", "is_paid", "verified",
+        "status", "lease_term_label", "time_left_label", "lease_end_date",
+        "payment_status_label", "verified",
         "total_paid", "payment_count",
         "created_by", "created_at",
     )
-    list_filter = ("status", "lease_years", "is_paid", "verified", "cluster")
+    list_filter = ("status", "is_paid", "verified", "cluster")
     search_fields = ("plot_key", "name")
     ordering = ("cluster", "column_no", "row_no")
-    readonly_fields = ("plot_key", "created_at", "updated_at")
+    inlines = [PaymentInline]
+
     fieldsets = (
         ("Plot Address", {"fields": ("plot_key", "cluster", "column_no", "row_no", "status")}),
-        ("The Deceased", {"fields": ("name", "birth_date", "death_date", "quote", "photo")}),
-        ("Lease and Payment", {"fields": ("lease_years", "payment_amount", "is_paid", "paid_on", "next_due_date")}),
+        ("The Deceased", {"fields": ("name", "birth_date", "death_date", "quote", "photo", "photo_url")}),
+        ("Lease (automatic)", {"fields": (
+            "lease_start", "lease_term_label", "lease_end_date", "time_left_label",
+        )}),
+        ("Payment", {"fields": ("payment_amount", "is_paid", "paid_on", "paid_through_term")}),
         ("Verification", {"fields": ("verified", "notes")}),
         ("Audit", {"fields": ("created_by", "updated_by", "created_at", "updated_at")}),
     )
 
+    _always_readonly = (
+        "plot_key", "created_at", "updated_at",
+        "lease_start", "lease_term_label", "lease_end_date", "time_left_label",
+        "paid_through_term",
+    )
+
+    def get_readonly_fields(self, request, obj=None):
+        ro = list(self._always_readonly)
+        if obj:
+            # After the record exists, payments go through the Payment form
+            # so every payment is validated and has a receipt.
+            ro += ["payment_amount", "is_paid", "paid_on"]
+        return ro
+
     def save_model(self, request, obj, form, change):
+        me = _current_admin(request)
         if not obj.pk:
-            obj.created_by = getattr(request.user, "admincredential", None)
-        obj.updated_by = getattr(request.user, "admincredential", None)
+            obj.created_by = me
+        obj.updated_by = me
         super().save_model(request, obj, form, change)
 
+
+# ============================================================
+# PAYMENT
+# ============================================================
 
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
     list_display = (
         "receipt_no", "memorial", "amount", "paid_on",
-        "method", "recorded_by", "recorded_at",
+        "method", "reference_no", "recorded_by", "recorded_at",
     )
     list_filter = ("method", "paid_on")
-    search_fields = ("receipt_no", "memorial__plot_key", "memorial__name")
+    search_fields = ("receipt_no", "reference_no", "memorial__plot_key", "memorial__name")
     ordering = ("-paid_on", "-recorded_at")
-    readonly_fields = ("receipt_no", "recorded_at")
+    autocomplete_fields = ("memorial",)
 
-    def has_add_permission(self, request):
-        return False
+    def get_readonly_fields(self, request, obj=None):
+        if obj:
+            # Payments are financial records: once saved they cannot be edited.
+            return (
+                "memorial", "amount", "paid_on", "receipt_no", "method",
+                "reference_no", "note", "recorded_by", "recorded_at",
+            )
+        return ("receipt_no", "recorded_by", "recorded_at")
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.recorded_by = _current_admin(request)
+        super().save_model(request, obj, form, change)
 
     def has_delete_permission(self, request, obj=None):
         return False
 
+
+# ============================================================
+# ADMIN LOG
+# ============================================================
 
 @admin.register(AdminLog)
 class AdminLogAdmin(admin.ModelAdmin):

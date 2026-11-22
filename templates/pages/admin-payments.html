@@ -182,13 +182,13 @@
             <div class="balance-strip">
                 <div class="balance-cell">
                     <span class="balance-label">Current Balance</span>
-                    <span class="balance-value">₱{{ total_balance|default:"0" }}</span>
+                    <span class="balance-value">₱{{ total_balance_display }}</span>
                     <span class="balance-meta">all recorded transactions</span>
                 </div>
                 <div class="balance-divider"></div>
                 <div class="balance-cell">
                     <span class="balance-label">This Month</span>
-                    <span class="balance-value">₱{{ month_balance|default:"0" }}</span>
+                    <span class="balance-value">₱{{ month_balance_display }}</span>
                     <span class="balance-meta">
                         {% if month_balance %}since {{ today|date:"M 1" }}{% else %}no transactions this month{% endif %}
                     </span>
@@ -196,7 +196,7 @@
                 <div class="balance-divider"></div>
                 <div class="balance-cell">
                     <span class="balance-label">Pending</span>
-                    <span class="balance-value">₱{{ pending_balance|default:"0" }}</span>
+                    <span class="balance-value">₱{{ pending_balance_display }}</span>
                     <span class="balance-meta">
                         {% if pending_balance %}unpaid lease amounts{% else %}nothing awaiting clearance{% endif %}
                     </span>
@@ -204,7 +204,7 @@
                 <div class="balance-divider"></div>
                 <div class="balance-cell">
                     <span class="balance-label">Receipts Issued</span>
-                    <span class="balance-value">{{ receipt_count|default:"0" }}</span>
+                    <span class="balance-value">{{ receipt_count|floatformat:"0g" }}</span>
                     <span class="balance-meta">numbered sequentially</span>
                 </div>
             </div>
@@ -252,7 +252,7 @@
                                         <td class="col-payor">{{ tx.payor }}</td>
                                         <td class="col-type">{{ tx.type }}</td>
                                         <td class="col-plot">{{ tx.plot }}</td>
-                                        <td class="col-amount">₱{{ tx.amount|floatformat:2 }}</td>
+                                        <td class="col-amount">₱{{ tx.amount_display }}</td>
                                     </tr>
                                     {% endfor %}
                                 {% else %}
@@ -279,7 +279,7 @@
                         </div>
                         <div class="ledger-foot-right">
                             <span class="ledger-foot-label">Running balance</span>
-                            <span class="ledger-foot-total">₱{{ total_balance|default:"0" }}</span>
+                            <span class="ledger-foot-total">₱{{ total_balance_display }}</span>
                         </div>
                     </div>
                 </div>
@@ -306,7 +306,7 @@
                                 <div class="method-bar"><spanstyle="width: {{ m.pct }}%"></span></div>
                                 <div class="method-meta">
                                     {% if m.count %}
-                                        {{ m.count }} transaction{{ m.count|pluralize }} · ₱{{ m.total|floatformat:2 }}
+                                        {{ m.count }} transaction{{ m.count|pluralize }} · ₱{{ m.total_display }}
                                     {% else %}
                                         No transactions recorded
                                     {% endif %}
@@ -362,7 +362,7 @@
                             <div class="receipt-total">
                                 <span>TOTAL</span>
                                 <span class="receipt-total-value">
-                                    {% if latest_receipt %}₱{{ latest_receipt.amount|floatformat:2 }}{% else %}₱0{% endif %}
+                                    {% if latest_receipt %}₱{{ latest_receipt.amount_display }}{% else %}₱0.00{% endif %}
                                 </span>
                             </div>
 
