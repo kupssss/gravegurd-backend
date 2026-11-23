@@ -695,3 +695,213 @@ button { font-family: inherit; cursor: pointer; }
 .area-baseline {
     stroke: none;
 }
+
+/* ============================================================
+   admin-analytics-extra.css
+   Styles for the Predictive Payment Analytics section.
+   Loaded AFTER admin-analytics.css, so nothing there needs editing.
+   ============================================================ */
+
+/* ---- section intro ---- */
+.pred-intro {
+    margin: 44px 0 24px;
+    max-width: 760px;
+}
+.pred-title {
+    font-family: var(--font-serif, 'Playfair Display', Georgia, serif);
+    font-size: clamp(24px, 2.6vw, 32px);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.3px;
+    color: var(--navy, #1a2742);
+    margin: 6px 0 10px;
+}
+.pred-title em {
+    font-style: italic;
+    color: var(--accent-red, #b83a2e);
+}
+.pred-desc {
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text-muted, #6b6f76);
+}
+
+.pred-note {
+    padding: 14px 28px 20px;
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--text-muted, #6b6f76);
+}
+.pred-note strong {
+    color: var(--navy, #1a2742);
+}
+
+/* money counters are longer than plain numbers */
+.counter-value.is-money {
+    font-size: clamp(18px, 1.9vw, 26px);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---- forecast chart lines ---- */
+.fc-actual {
+    stroke: var(--navy, #1a2742);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+.fc-forecast {
+    stroke: var(--accent-red, #b83a2e);
+    stroke-width: 2.5;
+    stroke-dasharray: 7 5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+.fc-split {
+    stroke: rgba(26, 39, 66, 0.35);
+    stroke-width: 1;
+    stroke-dasharray: 3 4;
+    vector-effect: non-scaling-stroke;
+}
+
+/* ---- renewal income bars ---- */
+.bar-opt { fill: rgba(232, 201, 160, 0.60); }
+.bar-exp { fill: var(--accent-red, #b83a2e); }
+.bar-con { fill: var(--navy, #1a2742); }
+
+/* ---- shared small tables ---- */
+.scenario-wrap,
+.watch-wrap,
+.method-wrap {
+    overflow-x: auto;
+}
+.scenario-table,
+.watch-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.scenario-table th,
+.watch-table th {
+    text-align: left;
+    padding: 12px 16px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: var(--navy, #1a2742);
+    background: var(--off-white, #f5f2ec);
+    border-bottom: 2px solid var(--navy, #1a2742);
+    white-space: nowrap;
+}
+.scenario-table td,
+.watch-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border, rgba(26, 39, 66, 0.10));
+    vertical-align: top;
+}
+.scenario-table tbody tr:last-child td,
+.watch-table tbody tr:last-child td {
+    border-bottom: none;
+}
+.scenario-table .num,
+.watch-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.scenario-table .strong {
+    font-weight: 700;
+    color: var(--accent-red, #b83a2e);
+}
+.scenario-table .row-outstanding td {
+    background: rgba(184, 58, 46, 0.05);
+}
+.watch-table .mono {
+    font-family: var(--font-mono, 'Courier New', monospace);
+    font-size: 12px;
+    white-space: nowrap;
+}
+.watch-table .why {
+    font-size: 12px;
+    color: var(--text-muted, #6b6f76);
+    min-width: 220px;
+}
+.watch-link {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--accent-red, #b83a2e);
+    text-decoration: underline;
+}
+
+/* ---- risk summary ---- */
+.risk-summary {
+    padding: 22px 28px 8px;
+}
+.risk-bar {
+    display: flex;
+    height: 14px;
+    border-radius: 7px;
+    overflow: hidden;
+    background: var(--off-white, #f5f2ec);
+    border: 1px solid var(--border, rgba(26, 39, 66, 0.10));
+}
+.risk-seg { display: block; height: 100%; }
+.risk-seg-high   { background: #b83a2e; }
+.risk-seg-medium { background: #b8832e; }
+.risk-seg-low    { background: #2e6b4a; }
+
+.risk-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 22px;
+    margin: 12px 0 16px;
+    font-size: 13px;
+}
+.risk-legend .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 7px;
+}
+.dot-high   { background: #b83a2e; }
+.dot-medium { background: #b8832e; }
+.dot-low    { background: #2e6b4a; }
+
+.risk-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 3px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.risk-badge.risk-high {
+    background: rgba(184, 58, 46, 0.14);
+    color: #9c2d23;
+    border: 1px solid rgba(184, 58, 46, 0.35);
+}
+.risk-badge.risk-medium {
+    background: rgba(184, 131, 46, 0.15);
+    color: #8a6120;
+    border: 1px solid rgba(184, 131, 46, 0.40);
+}
+.risk-badge.risk-low {
+    background: rgba(46, 107, 74, 0.13);
+    color: #2e6b4a;
+    border: 1px solid rgba(46, 107, 74, 0.35);
+}
+
+@media (max-width: 600px) {
+    .pred-note { padding: 12px 20px 18px; }
+    .risk-summary { padding: 18px 20px 6px; }
+    .scenario-table th, .scenario-table td,
+    .watch-table th, .watch-table td { padding: 10px 10px; }
+}

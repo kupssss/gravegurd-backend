@@ -236,6 +236,22 @@ def parse_human_date(value):
     return None
 
 
+def term_number_from_death_text(death_text, today=None):
+    """
+    Current lease term number (1 = first lease, 2 = first renewal, ...)
+    worked out from a free-text death date. Returns None if the date is unreadable.
+    """
+    death = parse_human_date(death_text)
+    if not death:
+        return None
+    start = death + timedelta(days=BURIAL_OFFSET_DAYS)
+    today = today or date.today()
+    n = 1
+    while add_years(start, LEASE_TERM_YEARS * n) <= today:
+        n += 1
+    return n
+
+
 # ============================================================
 # MEMORIAL RECORD
 # ============================================================
@@ -789,3 +805,122 @@ class Payment(models.Model):
                     memorial=self.memorial,
                     note=f"{self.receipt_no} · ₱{self.amount}",
                 )
+
+
+# ============================================================
+# PLOT INSPECTION  (signs of family visits / upkeep)
+# ============================================================
+
+class PlotInspection(models.Model):
+    RATING_CHOICES = [(i, str(i)) for i in range(1, 6)]  # 1 (worst) to 5 (best)
+
+    memorial = models.ForeignKey(
+        MemorialRecord, on_delete=models.CASCADE, related_name="inspections",
+    )
+    inspected_on = models.DateField(default=date.today)
+    cleanliness = models.PositiveSmallIntegerField(
+        choices=RATING_CHOICES, default=3,
+        help_text="1 = overgrown / dirty, 5 = well kept.",
+    )
+    offerings = models.PositiveSmallIntegerField(
+        choices=RATING_CHOICES, default=3,
+        help_text="Flowers or candles. 1 = none, 5 = fresh and plentiful.",
+    )
+    plaque_condition = models.PositiveSmallIntegerField(
+        choices=RATING_CHOICES, default=3,
+        help_text="1 = damaged / unreadable, 5 = clean and intact.",
+    )
+    notes = models.CharField(max_length=255, blank=True)
+    inspected_by = models.ForeignKey(
+        AdminCredential, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="inspections_done",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Plot Inspection"
+        verbose_name_plural = "Plot Inspections"
+        ordering = ["-inspected_on", "-created_at"]   # newest first (analytics relies on this)
+        indexes = [models.Index(fields=["memorial", "-inspected_on"])]
+
+    def __str__(self):
+        return f"{self.memorial.plot_key} · {self.inspected_on} · engagement {self.engagement_score}"
+
+    @property
+    def engagement_score(self):
+        """0-100. Average of the three ratings, each rescaled from 1-5 to 0-100."""
+        parts = [
+            (v - 1) / 4 * 100
+            for v in (self.cleanliness, self.offerings, self.plaque_condition)
+        ]
+        return round(sum(parts) / len(parts))
+
+    def clean(self):
+        super().clean()
+        if self.inspected_on and self.inspected_on > date.today():
+            raise ValidationError({"inspected_on": "Inspection date cannot be in the future."})
+
+
+# ============================================================
+# LEASE OUTCOME  (what actually happened when a term ended)
+# ============================================================
+
+class LeaseOutcome(models.Model):
+    """
+    One row per lease decision (renewed, lapsed, removed, transferred).
+
+    plot_key and deceased_name are copied onto the row so the history survives
+    even after the memorial record is deleted (memorial becomes NULL).
+    """
+
+    OUTCOME_CHOICES = [
+        ("renewed", "Renewed"),
+        ("lapsed", "Lapsed (not renewed)"),
+        ("removed", "Removed"),
+        ("transferred", "Transferred"),
+    ]
+
+    memorial = models.ForeignKey(
+        MemorialRecord,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="outcomes",
+    )
+    plot_key = models.CharField(max_length=20, blank=True)
+    deceased_name = models.CharField(max_length=150, blank=True)
+    term_number = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        help_text="The lease term this outcome refers to (1 = first lease).",
+    )
+    outcome = models.CharField(max_length=20, choices=OUTCOME_CHOICES)
+    decided_on = models.DateField(default=date.today)
+    note = models.CharField(max_length=255, blank=True)
+    recorded_by = models.ForeignKey(
+        AdminCredential,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="outcomes_recorded",
+    )
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Lease Outcome"
+        verbose_name_plural = "Lease Outcomes"
+        ordering = ["-decided_on", "-recorded_at"]
+        indexes = [models.Index(fields=["outcome"])]
+
+    def __str__(self):
+        key = self.plot_key or (self.memorial.plot_key if self.memorial_id else "unknown plot")
+        term = f"term {self.term_number}" if self.term_number else "term ?"
+        return f"{key} · {term} · {self.get_outcome_display()}"
+
+    def save(self, *args, **kwargs):
+        # fill the copied fields from the linked record when they were not given
+        if self.memorial_id:
+            if not self.plot_key:
+                self.plot_key = self.memorial.plot_key
+            if not self.deceased_name:
+                self.deceased_name = self.memorial.name
+        super().save(*args, **kwargs)

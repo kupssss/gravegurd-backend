@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import AdminCredential, AdminLog, MemorialRecord, Payment
+from .models import (
+    AdminCredential,
+    AdminLog,
+    LeaseOutcome,
+    MemorialRecord,
+    Payment,
+    PlotInspection,
+)
 
 
 def _current_admin(request):
@@ -48,6 +55,22 @@ class PaymentInline(admin.TabularInline):
 
 
 # ============================================================
+# PLOT INSPECTION (inline on the memorial page, editable)
+# ============================================================
+
+class PlotInspectionInline(admin.TabularInline):
+    """
+    Add inspections right on the memorial record page.
+    Ratings are 1 (worst) to 5 (best). Notes are optional and not used in the score.
+    """
+    model = PlotInspection
+    extra = 1
+    fields = ("inspected_on", "cleanliness", "offerings", "plaque_condition", "notes", "inspected_by")
+    readonly_fields = ("inspected_by",)
+    ordering = ("-inspected_on",)
+
+
+# ============================================================
 # MEMORIAL RECORD
 # ============================================================
 
@@ -63,7 +86,7 @@ class MemorialRecordAdmin(admin.ModelAdmin):
     list_filter = ("status", "is_paid", "verified", "cluster")
     search_fields = ("plot_key", "name")
     ordering = ("cluster", "column_no", "row_no")
-    inlines = [PaymentInline]
+    inlines = [PaymentInline, PlotInspectionInline]
 
     fieldsets = (
         ("Plot Address", {"fields": ("plot_key", "cluster", "column_no", "row_no", "status")}),
@@ -97,6 +120,18 @@ class MemorialRecordAdmin(admin.ModelAdmin):
         obj.updated_by = me
         super().save_model(request, obj, form, change)
 
+    def save_formset(self, request, form, formset, change):
+        """Stamp new inspections with the staff member who entered them."""
+        instances = formset.save(commit=False)
+        me = _current_admin(request)
+        for obj in instances:
+            if isinstance(obj, PlotInspection) and not obj.pk:
+                obj.inspected_by = me
+            obj.save()
+        for obj in formset.deleted_objects:
+            obj.delete()
+        formset.save_m2m()
+
 
 # ============================================================
 # PAYMENT
@@ -129,6 +164,49 @@ class PaymentAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+# ============================================================
+# PLOT INSPECTION (stand-alone list, to browse all inspections)
+# ============================================================
+
+@admin.register(PlotInspection)
+class PlotInspectionAdmin(admin.ModelAdmin):
+    list_display = (
+        "memorial", "inspected_on", "cleanliness", "offerings",
+        "plaque_condition", "engagement_score", "inspected_by",
+    )
+    list_filter = ("inspected_on", "cleanliness", "offerings", "plaque_condition")
+    search_fields = ("memorial__plot_key", "memorial__name", "notes")
+    ordering = ("-inspected_on",)
+    autocomplete_fields = ("memorial",)
+    readonly_fields = ("inspected_by", "created_at")
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.inspected_by = _current_admin(request)
+        super().save_model(request, obj, form, change)
+
+
+# ============================================================
+# LEASE OUTCOME
+# ============================================================
+
+@admin.register(LeaseOutcome)
+class LeaseOutcomeAdmin(admin.ModelAdmin):
+    list_display = (
+        "plot_key", "deceased_name", "term_number", "outcome",
+        "decided_on", "recorded_by", "recorded_at",
+    )
+    list_filter = ("outcome", "decided_on")
+    search_fields = ("plot_key", "deceased_name", "note")
+    ordering = ("-decided_on", "-recorded_at")
+    readonly_fields = ("recorded_by", "recorded_at")
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.recorded_by = _current_admin(request)
+        super().save_model(request, obj, form, change)
 
 
 # ============================================================

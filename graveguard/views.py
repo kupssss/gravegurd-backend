@@ -1,16 +1,21 @@
 import io
+import json
+import math
 import os
+import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
-from django.core.exceptions import ValidationError
+from urllib.parse import quote
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Max, Q, Sum
 from django.db.models.functions import TruncDate, TruncMonth
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -24,8 +29,27 @@ from reportlab.platypus import (
     HRFlowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
 )
 
-from .models import AdminCredential, AdminLog, MemorialRecord, Payment, parse_human_date
+from .models import (
+    AdminCredential,
+    AdminLog,
+    LeaseOutcome,
+    MemorialRecord,
+    Payment,
+    PlotInspection,
+    parse_human_date,
+    term_number_from_death_text,
+)
 
+from .analytics_engine import (
+    RISK_RULES,
+    analyze_all,
+    collections_history,
+    data_readiness,
+    fit_forecast,
+    forecast_renewals,
+    shift_month,
+    summarize_risk,
+)
 
 MAX_ATTEMPTS = 3
 LOCKOUT_MINUTES = 15
@@ -336,6 +360,7 @@ def _build_recent_feed(limit=8):
 # Analytics
 # ------------------------------------------------------------
 
+
 def _parse_range(raw):
     try:
         n = int(raw)
@@ -428,6 +453,456 @@ def _build_area_paths(series, max_val, x0=60, x1=780, y0=40, y1=220):
     return {"line": line, "area": area}
 
 
+# ---------- small formatting helpers (dates always carry the year) ----------
+
+def _month_full(d):
+    """November 2026"""
+    return f"{d:%B} {d.year}"
+
+
+def _month_year(d):
+    """Nov 2026"""
+    return f"{d:%b} {d.year}"
+
+
+def _short_month(d):
+    """Kept for older callers. Now includes the full year."""
+    return _month_year(d)
+
+
+def _date_label(d):
+    """Nov 5, 2026"""
+    return f"{d:%b} {d.day}, {d.year}"
+
+
+def _peso(value):
+    return f"₱{float(value or 0):,.0f}"
+
+
+def _money_short(val):
+    """₱1.5M, ₱12.5k, ₱800  (for chart axes)."""
+    if val >= 1_000_000:
+        return f"₱{val / 1_000_000:.1f}M".replace(".0M", "M")
+    if val >= 1000:
+        return f"₱{val / 1000:.1f}k".replace(".0k", "k")
+    return f"₱{val:,.0f}"
+
+
+def _nice_max(value):
+    """Round a chart maximum up to a tidy number so axis labels are readable."""
+    if not value or value <= 0:
+        return 5000.0
+    magnitude = 10 ** math.floor(math.log10(value))
+    for m in (2, 4, 8, 10):
+        if value <= m * magnitude:
+            return float(m * magnitude)
+    return float(10 * magnitude)
+
+
+def _build_y_labels_money(max_val, count=5, y0=40, y1=220):
+    labels = []
+    for i in range(count):
+        ratio = 1 - i / (count - 1)
+        y = y1 - ratio * (y1 - y0)
+        labels.append({
+            "y": f"{y:.1f}",
+            "ty": f"{y + 4:.1f}",   # baseline for the label text
+            "label": _money_short(max_val * ratio),
+        })
+    return labels
+
+
+# ---------- predictive chart helpers ----------
+
+def _build_forecast_chart(hist_rows, fc_rows, x0=60, x1=780, y0=40, y1=220, vw=800.0, vh=240.0):
+    """
+    hist_rows : [{"date", "value", "count", "note"}]  past months (actual)
+    fc_rows   : [{"date", "value", "note"}]            next months (forecast)
+    Returns everything the template needs, including hover data for every month.
+    """
+    rows = [dict(r, kind="actual") for r in hist_rows] + [dict(r, kind="forecast") for r in fc_rows]
+    n = len(rows)
+    if not n:
+        return {
+            "points": [], "actual": "", "forecast": "", "x_labels": [],
+            "y_labels": _build_y_labels_money(5000.0),
+            "has_history": False, "has_actual_line": False, "has_forecast": False,
+            "split_x": f"{x0:.1f}", "split_pct": "7.5", "region_w": "0",
+            "forecast_total": 0.0,
+        }
+
+    step = (x1 - x0) / max(n - 1, 1)
+    max_val = _nice_max(max(r["value"] for r in rows))
+
+    coords = []
+    points = []
+    previous = None
+    for i, r in enumerate(rows):
+        x = x0 + i * step
+        y = y1 - (r["value"] / max_val) * (y1 - y0)
+        coords.append((x, y))
+
+        if previous is None:
+            change = ""
+        else:
+            diff = r["value"] - previous["value"]
+            before = _month_full(previous["date"])
+            if abs(diff) < 0.5:
+                change = f"No change from {before}."
+            else:
+                change = f"{'Up' if diff > 0 else 'Down'} {_peso(abs(diff))} from {before}."
+
+        detail_rows = [["Amount", _peso(r["value"])]]
+        if r["kind"] == "actual":
+            count = r.get("count") or 0
+            detail_rows.append(["Payments recorded", str(count)])
+            badge, badge_class = "Actual", "is-actual"
+        else:
+            badge, badge_class = "Forecast", "is-forecast"
+
+        note = " ".join(part for part in (r.get("note", ""), change) if part)
+        points.append({
+            "title": _month_full(r["date"]),
+            "badge": badge,
+            "badge_class": badge_class,
+            "rows_json": json.dumps(detail_rows, ensure_ascii=False),
+            "note": note,
+            "left_pct": f"{max(x - step / 2, 0) / vw * 100:.3f}",
+            "w_pct": f"{step / vw * 100:.3f}",
+            "y_pct": f"{y / vh * 100:.3f}",
+        })
+        previous = r
+
+    n_hist = len(hist_rows)
+    actual = ""
+    if n_hist:
+        actual = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in coords[:n_hist])
+
+    forecast_path = ""
+    if fc_rows:
+        start = coords[n_hist - 1:] if n_hist else coords
+        forecast_path = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in start)
+
+    split_x = coords[n_hist - 1][0] if n_hist else x0
+
+    x_labels = []
+    for i, r in enumerate(rows):
+        if (n - 1 - i) % 2 == 0:          # always labels the last month
+            x_labels.append({"x": f"{coords[i][0]:.1f}", "label": _month_year(r["date"])})
+
+    return {
+        "points": points,
+        "actual": actual,
+        "forecast": forecast_path,
+        "has_history": any(r["value"] for r in hist_rows),
+        "has_actual_line": bool(n_hist),
+        "has_forecast": bool(fc_rows),
+        "split_x": f"{split_x:.1f}",
+        "split_pct": f"{split_x / vw * 100:.2f}",
+        "region_w": f"{max(x1 - split_x, 0):.1f}",
+        "x_labels": x_labels,
+        "y_labels": _build_y_labels_money(max_val),
+        "forecast_total": sum(r["value"] for r in fc_rows),
+    }
+
+
+def _build_renewal_bars(buckets, x0=60, x1=780, y_base=220, y_top=40, vw=800.0, vh=240.0):
+    """Three overlapping bars per month: everyone pays (back), expected, conservative (front)."""
+    if not buckets:
+        return {"bars": [], "x_labels": [], "y_labels": _build_y_labels_money(5000.0), "has_data": False}
+
+    max_val = _nice_max(max((b["optimistic"] for b in buckets), default=0.0))
+    slot = (x1 - x0) / len(buckets)
+    bar_w = min(20.0, slot * 0.62)
+    span = y_base - y_top
+
+    def h(v):
+        return max((v / max_val) * span, 0.0)
+
+    bars = []
+    x_labels = []
+    for i, b in enumerate(buckets):
+        slot_x = x0 + i * slot
+        x = slot_x + (slot - bar_w) / 2
+        opt_h, exp_h, con_h = h(b["optimistic"]), h(b["expected"]), h(b["conservative"])
+        full = _month_full(b["date"])
+
+        detail_rows = [
+            ["Leases ending", str(b["count"])],
+            ["Everyone pays", _peso(b["optimistic"])],
+            ["Expected", _peso(b["expected"])],
+            ["Conservative", _peso(b["conservative"])],
+        ]
+        note = (
+            "" if b["count"]
+            else "No lease ends this month, so no renewal fee falls due."
+        )
+        bars.append({
+            "x": f"{x:.1f}",
+            "w": f"{bar_w:.1f}",
+            "opt_y": f"{y_base - opt_h:.1f}", "opt_h": f"{opt_h:.1f}",
+            "exp_y": f"{y_base - exp_h:.1f}", "exp_h": f"{exp_h:.1f}",
+            "con_y": f"{y_base - con_h:.1f}", "con_h": f"{con_h:.1f}",
+            "title": full,
+            "rows_json": json.dumps(detail_rows, ensure_ascii=False),
+            "note": note,
+            "left_pct": f"{slot_x / vw * 100:.3f}",
+            "w_pct": f"{slot / vw * 100:.3f}",
+            "y_pct": f"{(y_base - opt_h) / vh * 100:.3f}",
+        })
+        if i % 3 == 0:
+            x_labels.append({"x": f"{x + bar_w / 2:.1f}", "label": _month_year(b["date"])})
+
+    return {
+        "bars": bars,
+        "x_labels": x_labels,
+        "y_labels": _build_y_labels_money(max_val),
+        "has_data": any(b["optimistic"] for b in buckets),
+    }
+
+
+# ---------- risk list + detail modal helpers ----------
+
+RISK_LEVEL_TEXT = {
+    "high": (
+        "Several signs add up on this lease at the same time, so the system ranks it near the top "
+        "of the follow-up list. High does not mean the family will not renew. It means an early, "
+        "friendly contact is worth the office's time."
+    ),
+    "medium": (
+        "A few signs are present, but not enough to be a strong concern. A reminder before the lease "
+        "ends is usually enough."
+    ),
+    "low": (
+        "Very few signs were found. This lease is only on the list because the list always shows the "
+        "ten highest scores."
+    ),
+}
+
+RISK_ACTIONS = {
+    "high": [
+        "Contact the family early, in person or by phone, and ask whether they need any help with the renewal steps.",
+        "Explain the renewal fee, the due date, and where to pay, in plain words.",
+        "Check that the contact details on file are still correct.",
+        "Follow the cemetery's notice period and policy. Never act on the score alone.",
+    ],
+    "medium": [
+        "Send a friendly reminder a few months before the lease ends.",
+        "Confirm the contact details on file are still correct.",
+    ],
+    "low": [
+        "No special action is needed. Keep the usual reminder schedule.",
+    ],
+}
+
+_REASON_GLOSS = (
+    (("no inspection", "unknown", "not inspected"),
+     "No recent plot inspection is on file, so the system could not see how the plot is being looked after. "
+     "A small penalty is added for the unknown. It says nothing about the family."),
+    (("overdue", "past due", "lapsed", "already ended", "expired"),
+     "The lease end date has already passed and no renewal is on record yet."),
+    (("not paid", "unpaid", "no payment", "outstanding"),
+     "The office has no payment on record for the current lease term."),
+    (("ends in", "ending", "due within", "due soon", "days left", "months left", "expires", "within a year"),
+     "The lease end date is close, so a renewal decision is coming up soon."),
+    (("clean",),
+     "At the last inspection the plot looked less tidy than most. Plots that are cleaned and visited tend to be renewed more often."),
+    (("flower", "candle", "offering"),
+     "Few flowers or candles were seen at the last inspection. Regular offerings usually go with an engaged family."),
+    (("plaque",),
+     "The plaque looked worn or damaged at the last inspection."),
+    (("renewal", "renewed", "previous term"),
+     "This reflects what has happened with earlier lease terms on this plot."),
+    (("verified", "ledger"),
+     "The record has not yet been checked against the physical grave and the paper ledger."),
+    (("age", "years since"),
+     "This reflects how long it has been since the burial."),
+)
+
+
+def _reason_gloss(text):
+    lowered = text.lower()
+    for keywords, gloss in _REASON_GLOSS:
+        if any(k in lowered for k in keywords):
+            return gloss
+    return ""
+
+
+def _reason_items(a):
+    """Turn whatever the analyser stored into [{'text', 'plain', 'points'}]."""
+    items = []
+    raw = a.get("reasons")
+    if isinstance(raw, (list, tuple)):
+        for entry in raw:
+            text, pts = "", None
+            if isinstance(entry, str):
+                text = entry
+            elif isinstance(entry, dict):
+                text = str(entry.get("text") or entry.get("label") or entry.get("reason") or "")
+                pts = entry.get("points", entry.get("pts"))
+            elif isinstance(entry, (list, tuple)) and entry:
+                text = str(entry[0])
+                pts = entry[1] if len(entry) > 1 else None
+            if text.strip():
+                items.append((text.strip(" ."), pts))
+
+    if not items:
+        raw_text = str(a.get("reasons_text") or "")
+        for part in re.split(r"[;\n]|\s·\s", raw_text):
+            part = part.strip(" .")
+            if part:
+                items.append((part, None))
+
+    return [
+        {
+            "text": text,
+            "plain": _reason_gloss(text),
+            "points": pts if isinstance(pts, (int, float)) and not isinstance(pts, bool) else None,
+        }
+        for text, pts in items
+    ]
+
+
+def _human_date(raw):
+    """Return (label, date_or_None) from a saved text/date value."""
+    if raw in (None, ""):
+        return "", None
+    parsed = None
+    if isinstance(raw, datetime):
+        parsed = raw.date()
+    elif isinstance(raw, date):
+        parsed = raw
+    else:
+        try:
+            parsed = parse_human_date(str(raw).strip())
+        except Exception:
+            parsed = None
+        if isinstance(parsed, datetime):
+            parsed = parsed.date()
+    if parsed:
+        return f"{parsed:%B} {parsed.day}, {parsed.year}", parsed
+    return str(raw), None
+
+
+def _record_photo(rec):
+    try:
+        if rec.photo:
+            return rec.photo.url
+    except Exception:
+        pass
+    return getattr(rec, "photo_url", "") or ""
+
+
+def _build_risk_list(analyses, today, limit=10):
+    """
+    Returns (rows, details, watch_count)
+      rows    : what the table needs
+      details : keyed by plot key, what the modal needs (JSON safe)
+    The list always holds `limit` leases when that many are scored. Leases that meet the
+    watch rule (medium/high and unpaid or due within a year) come first.
+    """
+    watch = [
+        a for a in analyses
+        if a["level"] != "low" and (a["unpaid"] or a["days_to_end"] <= 365)
+    ]
+    watch.sort(key=lambda a: (-a["score"], a["days_to_end"]))
+    picked = watch[:limit]
+    watch_count = len(picked)
+
+    if len(picked) < limit:
+        chosen = {a["plot_key"] for a in picked}
+        rest = [a for a in analyses if a["plot_key"] not in chosen]
+        rest.sort(key=lambda a: (-a["score"], a["days_to_end"]))
+        picked += rest[:limit - len(picked)]
+
+    keys = [a["plot_key"] for a in picked]
+    records = {r.plot_key: r for r in MemorialRecord.objects.filter(plot_key__in=keys)}
+
+    latest = {}
+    ids = [r.id for r in records.values()]
+    if ids:
+        for item in (
+            PlotInspection.objects
+            .filter(memorial_id__in=ids)
+            .select_related("inspected_by")
+            .order_by("-inspected_on", "-created_at")
+        ):
+            latest.setdefault(item.memorial_id, item)
+
+    rows = []
+    details = {}
+    for rank, a in enumerate(picked, start=1):
+        reasons = _reason_items(a)
+        days = a.get("days_to_end")
+        due_date = ""
+        if isinstance(days, int):
+            due_date = _date_label(today + timedelta(days=days))
+        amount = float(a.get("amount_due") or 0)
+        level = a["level"]
+
+        rows.append({
+            "rank": rank,
+            "plot_key": a["plot_key"],
+            "name": a.get("name") or "",
+            "term_label": a.get("term_label") or "",
+            "due_text": a.get("due_text") or "",
+            "due_date": due_date,
+            "overdue": isinstance(days, int) and days < 0,
+            "amount_due": amount,
+            "level": level,
+            "score": a["score"],
+            "unpaid": bool(a.get("unpaid")),
+            "top_reasons": reasons[:2],
+            "more_reasons": max(len(reasons) - 2, 0),
+            "is_watch": rank <= watch_count,
+        })
+
+        rec = records.get(a["plot_key"])
+        birth_label = death_label = status_label = ""
+        age = None
+        photo = ""
+        inspection = None
+        if rec is not None:
+            birth_label, birth = _human_date(rec.birth_date)
+            death_label, death = _human_date(rec.death_date)
+            if birth and death and death >= birth:
+                age = death.year - birth.year - ((death.month, death.day) < (birth.month, birth.day))
+            photo = _record_photo(rec)
+            try:
+                status_label = rec.get_status_display()
+            except Exception:
+                status_label = ""
+            inspection = _inspection_item(latest.get(rec.id))
+
+        details[a["plot_key"]] = {
+            "plot_key": a["plot_key"],
+            "name": (rec.name if rec and rec.name else a.get("name")) or "Unnamed",
+            "status_label": status_label,
+            "photo": photo,
+            "birth": birth_label,
+            "death": death_label,
+            "age": age,
+            "level": level,
+            "level_label": level.title(),
+            "score": a["score"],
+            "level_text": RISK_LEVEL_TEXT.get(level, ""),
+            "term_label": a.get("term_label") or "",
+            "due_text": a.get("due_text") or "",
+            "due_date": due_date,
+            "days_to_end": days if isinstance(days, int) else None,
+            "amount_due": amount,
+            "unpaid": bool(a.get("unpaid")),
+            "reasons": reasons,
+            "inspection": inspection,
+            "actions": RISK_ACTIONS.get(level, []),
+            "record_url": f"{reverse('admin-graves')}?q={quote(a['plot_key'])}",
+        }
+
+    return rows, details, watch_count
+
+
+# ---------- the Analytics view ----------
+
 @never_cache
 def admin_analytics(request):
     admin, denied = _authenticate(request)
@@ -435,6 +910,7 @@ def admin_analytics(request):
         return denied
 
     today = timezone.localdate()
+    this_month = today.replace(day=1)
     range_days = _parse_range(request.GET.get("range", "30"))
 
     live_admin_count = AdminCredential.objects.count()
@@ -456,6 +932,7 @@ def admin_analytics(request):
             .annotate(day=TruncDate("created_at"))
             .values("day")
             .annotate(total=Count("id"))
+            .order_by()
         )
     }
     traffic_series = [
@@ -481,7 +958,7 @@ def admin_analytics(request):
     circumference = 2 * 3.141592653589793 * 80
     verified_share = verified_count / donut_total if donut_total else 0
 
-    first_month = _shift_month(today.replace(day=1), -11)
+    first_month = _shift_month(this_month, -11)
     monthly_map = {}
     monthly_rows = (
         Payment.objects
@@ -489,6 +966,7 @@ def admin_analytics(request):
         .annotate(month=TruncMonth("paid_on"))
         .values("month")
         .annotate(total=Sum("amount"))
+        .order_by()
     )
     for row in monthly_rows:
         month = row["month"]
@@ -506,9 +984,133 @@ def admin_analytics(request):
         })
     payment_max = max((p["total"] for p in payment_series), default=0.0) or 1.0
 
+    # ============================================================
+    # PREDICTIVE PAYMENT ANALYTICS
+    # ============================================================
+    analyses, skipped = analyze_all(today)
+    risk_summary = summarize_risk(analyses)
+    renewal_forecast = forecast_renewals(analyses, months=24, today=today)
+    renewal_chart = _build_renewal_bars(renewal_forecast["buckets"])
+
+    hist_dates, hist_values = collections_history(today, months=24)
+    fit = fit_forecast(hist_values, horizon=6, holdout=3)
+
+    # number of payments per month, shown in the hover tooltip
+    pay_counts = {}
+    count_rows = (
+        Payment.objects
+        .filter(paid_on__gte=_shift_month(this_month, -24))
+        .annotate(month=TruncMonth("paid_on"))
+        .values("month")
+        .annotate(n=Count("id"))
+        .order_by()
+    )
+    for row in count_rows:
+        month = row["month"]
+        if isinstance(month, datetime):
+            month = month.date()
+        pay_counts[(month.year, month.month)] = row["n"]
+
+    chart_dates = list(hist_dates[-12:])
+    chart_values = list(hist_values[-12:])
+    months_with_payments = sum(1 for v in chart_values if v)
+
+    hist_rows = [
+        {
+            "date": d,
+            "value": float(v or 0),
+            "count": pay_counts.get((d.year, d.month), 0),
+            "note": (
+                f"Everything collected during {_month_full(d)}."
+                if v else f"No payment was recorded in {_month_full(d)}."
+            ),
+        }
+        for d, v in zip(chart_dates, chart_values)
+    ]
+
+    forecast_dates = [_shift_month(this_month, i) for i in range(6)]
+    forecast_rows = []
+    forecast_source = "none"
+
+    if fit["usable"]:
+        forecast_source = "trend"
+        for d, v in zip(forecast_dates, fit["values"]):
+            forecast_rows.append({
+                "date": d,
+                "value": float(v),
+                "note": "Estimate based on the pattern of past monthly collections.",
+            })
+    else:
+        # Not enough payment history for a statistical trend. Fall back to the lease schedule:
+        # every lease ending that month owes one fee, weighted by its renewal chance.
+        by_month = {(b["date"].year, b["date"].month): b for b in renewal_forecast["buckets"]}
+        schedule_rows = []
+        for d in forecast_dates:
+            b = by_month.get((d.year, d.month))
+            if b and b["count"]:
+                note = (
+                    f"{b['count']} lease{'s' if b['count'] != 1 else ''} end this month. "
+                    "Expected = lease fee × the chance each family renews."
+                )
+            else:
+                note = "No lease ends this month, so no renewal fee is expected."
+            schedule_rows.append({
+                "date": d,
+                "value": float(b["expected"]) if b else 0.0,
+                "note": note,
+            })
+        if any(r["value"] for r in schedule_rows):
+            forecast_source = "schedule"
+            forecast_rows = schedule_rows
+
+    forecast_chart = _build_forecast_chart(hist_rows, forecast_rows)
+
+    forecast_info = {
+        "source": forecast_source,
+        "months_with_payments": months_with_payments,
+        "months_needed": 4,
+        "total": forecast_chart["forecast_total"],
+        "first": _month_year(forecast_dates[0]),
+        "last": _month_year(forecast_dates[-1]),
+        "hist_first": _month_year(chart_dates[0]) if chart_dates else "",
+        "hist_last": _month_year(chart_dates[-1]) if chart_dates else "",
+    }
+
+    forecast_accuracy = {
+        "usable": fit["usable"],
+        "method_label": fit["method_label"],
+        "wape_pct": round(fit["wape"] * 100) if fit["wape"] is not None else None,
+        "note": fit["note"],
+        "forecast_total": sum(fit["values"]) if fit["usable"] else 0.0,
+    }
+
+    # a real worked example for the "everyone pays / expected / conservative" explanation
+    example_bucket = next((b for b in renewal_forecast["buckets"] if b["count"]), None)
+    renewal_example = None
+    if example_bucket:
+        renewal_example = {
+            "month": _month_full(example_bucket["date"]),
+            "count": example_bucket["count"],
+            "optimistic": example_bucket["optimistic"],
+            "expected": example_bucket["expected"],
+            "conservative": example_bucket["conservative"],
+        }
+
+    end12 = today + timedelta(days=365)
+    end24 = today + timedelta(days=730)
+    renewal_periods = {
+        "p12": f"{_date_label(today)} to {_date_label(end12)}",
+        "p24": f"{_date_label(today)} to {_date_label(end24)}",
+    }
+
+    risk_rows, risk_detail, watch_count = _build_risk_list(analyses, today, limit=10)
+
+    readiness = data_readiness(analyses, skipped, hist_values)
+
     return render(request, "pages/admin-analytics.html", {
         "admin": admin,
         "range_days": range_days,
+        "today_label": _date_label(today),
 
         "live_admin_count": live_admin_count,
         "live_session_count": live_session_count,
@@ -522,6 +1124,7 @@ def admin_analytics(request):
         "has_traffic": any(p["count"] for p in traffic_series),
 
         "cluster_bars": _build_bar_rects(cluster_rows, cluster_max),
+        "cluster_max": cluster_max,
         "has_clusters": bool(cluster_rows),
 
         "verified_count": verified_count,
@@ -540,7 +1143,56 @@ def admin_analytics(request):
         "payment_y_labels": _build_y_labels_currency(payment_max, count=5),
         "payment_max": payment_max,
         "has_payments": any(p["total"] for p in payment_series),
+
+        # ---- predictive ----
+        "pred_has_records": bool(analyses),
+        "risk_summary": risk_summary,
+        "renewal_forecast": renewal_forecast,
+        "renewal_chart": renewal_chart,
+        "renewal_example": renewal_example,
+        "renewal_periods": renewal_periods,
+        "forecast_chart": forecast_chart,
+        "forecast_info": forecast_info,
+        "forecast_accuracy": forecast_accuracy,
+        "risk_rows": risk_rows,
+        "risk_detail": risk_detail,
+        "watch_count": watch_count,
+        "readiness": readiness,
+        "risk_rules": RISK_RULES,
     })
+
+@never_cache
+def admin_grave_delete(request, record_id):
+    admin, denied = _authenticate(request)
+    if denied:
+        return denied
+
+    if not _is_administrator(admin) or request.method != "POST":
+        return redirect("admin-graves")
+
+    record = MemorialRecord.objects.filter(pk=record_id).first()
+    if record is None:
+        return redirect("admin-graves")
+
+    if record.status != "vacant":
+        LeaseOutcome.objects.create(
+            memorial=None,
+            plot_key=record.plot_key,
+            deceased_name=record.name,
+            term_number=term_number_from_death_text(record.death_date),
+            outcome="removed",
+            note="Record was deleted from the system.",
+            recorded_by=admin,
+        )
+
+    _log_action(
+        "record_deleted",
+        actor=admin,
+        note=f"{record.plot_key} · {record.name or 'Vacant'}",
+    )
+    record.delete()
+    return redirect("admin-graves")
+
 
 
 # ------------------------------------------------------------
@@ -1497,13 +2149,130 @@ def _apply_payment_fields(record, post):
     return None
 
 
+# graves views
+
+INSPECTION_RATING_FIELDS = ("cleanliness", "offerings", "plaque_condition")
+INSPECTION_POST_KEYS = (
+    "insp_inspected_on",
+    "insp_cleanliness",
+    "insp_offerings",
+    "insp_plaque_condition",
+    "insp_notes",
+)
+
+
+def _parse_inspection_form(post, status="occupied"):
+    if status == "vacant":
+        return None, None
+
+    ratings = {}
+    blanks = 0
+    for field in INSPECTION_RATING_FIELDS:
+        raw = (post.get(f"insp_{field}") or "").strip()
+        if not raw:
+            blanks += 1
+            continue
+        try:
+            value = int(raw)
+        except ValueError:
+            return None, "Inspection ratings must be numbers from 1 to 5."
+        if not 1 <= value <= 5:
+            return None, "Inspection ratings must be from 1 to 5."
+        ratings[field] = value
+
+    if blanks == len(INSPECTION_RATING_FIELDS):
+        return None, None
+    if blanks:
+        return None, "Fill in all three inspection ratings or leave all of them blank."
+
+    raw_date = (post.get("insp_inspected_on") or "").strip()
+    if raw_date:
+        try:
+            inspected_on = datetime.strptime(raw_date, "%Y-%m-%d").date()
+        except ValueError:
+            return None, "The inspection date is not valid."
+    else:
+        inspected_on = timezone.localdate()
+
+    if inspected_on > timezone.localdate():
+        return None, "The inspection date cannot be in the future."
+
+    data = dict(ratings)
+    data["inspected_on"] = inspected_on
+    data["notes"] = (post.get("insp_notes") or "").strip()[:255]
+    return data, None
+
+
+def _upsert_inspection(record, data, admin):
+    if not data or record.status == "vacant":
+        return None
+    inspection = record.inspections.first()
+    if inspection is None:
+        inspection = PlotInspection(memorial=record)
+    for key, value in data.items():
+        setattr(inspection, key, value)
+    inspection.inspected_by = admin
+    inspection.save()
+    return inspection
+
+
+def _inspection_item(item):
+    if item is None:
+        return None
+    day = item.inspected_on
+    return {
+        "inspected_on": day.isoformat(),
+        "inspected_on_label": f"{day:%b} {day.day}, {day.year}",
+        "cleanliness": item.cleanliness,
+        "offerings": item.offerings,
+        "plaque_condition": item.plaque_condition,
+        "engagement": item.engagement_score,
+        "notes": item.notes,
+        "by": item.inspected_by.full_name if item.inspected_by else "",
+    }
+
+
+def _inspection_data():
+    latest = {}
+    counts = defaultdict(int)
+    rows = (
+        PlotInspection.objects
+        .select_related("inspected_by")
+        .order_by("-inspected_on", "-created_at")
+    )
+    for item in rows:
+        counts[item.memorial_id] += 1
+        if item.memorial_id not in latest:
+            latest[item.memorial_id] = item
+
+    payload = {}
+    for rec in MemorialRecord.objects.values("id", "plot_key", "name", "status"):
+        payload[str(rec["id"])] = {
+            "plot_key": rec["plot_key"],
+            "name": rec["name"],
+            "status": rec["status"],
+            "count": counts.get(rec["id"], 0),
+            "latest": _inspection_item(latest.get(rec["id"])),
+        }
+    return payload
+
+
+def _add_inspection_context(context, request):
+    context["inspection_data"] = _inspection_data()
+    if request.method == "POST":
+        context["inspection_form"] = {key: request.POST.get(key, "") for key in INSPECTION_POST_KEYS}
+    else:
+        context["inspection_form"] = {}
+    return context
+
+
 @never_cache
 def admin_graves(request):
     admin, denied = _authenticate(request)
     if denied:
         return denied
 
-    context = _graves_context(request, admin)
+    context = _add_inspection_context(_graves_context(request, admin), request)
 
     if request.method != "POST":
         return render(request, "pages/admin-graves.html", context)
@@ -1518,6 +2287,10 @@ def admin_graves(request):
     if MemorialRecord.objects.filter(plot_key=data["plot_key"]).exists():
         return _graves_fail(request, context, f"The plot {data['plot_key']} already has a record.", "add")
 
+    inspection, error = _parse_inspection_form(request.POST, data["fields"]["status"])
+    if error:
+        return _graves_fail(request, context, error, "add")
+
     record = MemorialRecord(**data["fields"], created_by=admin, updated_by=admin)
 
     error = _apply_payment_fields(record, request.POST)
@@ -1528,7 +2301,9 @@ def admin_graves(request):
         record.photo = request.FILES["photo"]
 
     try:
-        record.save()   
+        with transaction.atomic():
+            record.save()
+            _upsert_inspection(record, inspection, admin)
     except ValidationError as e:
         return _graves_fail(request, context, " ".join(e.messages), "add")
 
@@ -1553,7 +2328,7 @@ def admin_grave_update(request, record_id):
     if record is None:
         return redirect("admin-graves")
 
-    context = _graves_context(request, admin)
+    context = _add_inspection_context(_graves_context(request, admin), request)
 
     data, error = _parse_record_form(request.POST)
     if error:
@@ -1569,6 +2344,10 @@ def admin_grave_update(request, record_id):
         return _graves_fail(
             request, context, f"The plot {data['plot_key']} already has a record.", "edit", record.id,
         )
+
+    inspection, error = _parse_inspection_form(request.POST, data["fields"]["status"])
+    if error:
+        return _graves_fail(request, context, error, "edit", record.id)
 
     fields = data["fields"]
 
@@ -1591,7 +2370,9 @@ def admin_grave_update(request, record_id):
         record.photo = request.FILES["photo"]
 
     try:
-        record.save()
+        with transaction.atomic():
+            record.save()
+            _upsert_inspection(record, inspection, admin)
     except ValidationError as e:
         return _graves_fail(request, context, " ".join(e.messages), "edit", record.id)
 
@@ -1601,6 +2382,43 @@ def admin_grave_update(request, record_id):
         note=f"{record.plot_key} · {record.name or 'Vacant'}",
     )
     return redirect("admin-graves")
+
+
+@never_cache
+@require_http_methods(["POST"])
+def admin_grave_inspection(request, record_id):
+    admin, denied = _authenticate(request)
+    if denied:
+        return denied
+
+    if not _can_edit(admin):
+        return JsonResponse({"ok": False, "error": "Your account has read-only access."}, status=403)
+
+    record = MemorialRecord.objects.filter(pk=record_id).first()
+    if record is None:
+        return JsonResponse({"ok": False, "error": "The record could not be found."}, status=404)
+
+    if record.status == "vacant":
+        return JsonResponse({"ok": False, "error": "A vacant plot cannot be inspected."}, status=400)
+
+    inspection, error = _parse_inspection_form(request.POST, record.status)
+    if error:
+        return JsonResponse({"ok": False, "error": error}, status=400)
+    if inspection is None:
+        return JsonResponse({"ok": False, "error": "Fill in all three ratings."}, status=400)
+
+    saved = _upsert_inspection(record, inspection, admin)
+
+    _log_action(
+        "record_updated",
+        actor=admin,
+        note=f"{record.plot_key} · Plot inspection",
+    )
+    return JsonResponse({
+        "ok": True,
+        "inspection": _inspection_item(saved),
+        "count": record.inspections.count(),
+    })
 
 
 @never_cache
@@ -1615,6 +2433,17 @@ def admin_grave_delete(request, record_id):
     record = MemorialRecord.objects.filter(pk=record_id).first()
     if record is None:
         return redirect("admin-graves")
+
+    if record.status != "vacant":
+        LeaseOutcome.objects.create(
+            memorial=None,
+            plot_key=record.plot_key,
+            deceased_name=record.name,
+            term_number=term_number_from_death_text(record.death_date),
+            outcome="removed",
+            note="Record was deleted from the system.",
+            recorded_by=admin,
+        )
 
     _log_action(
         "record_deleted",

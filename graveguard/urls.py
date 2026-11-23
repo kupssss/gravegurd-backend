@@ -25,9 +25,11 @@ urlpatterns = [
     path("admin-admins/", views.admin_admins, name="admin-admins"),
     path("admin-admins/<int:admin_id>/delete/", views.admin_delete_admin, name="admin-delete-admin"),
     path("admin-logs/", views.admin_logs, name="admin-logs"),
+
     path("admin-graves/", views.admin_graves, name="admin-graves"),
     path("admin-graves/<int:record_id>/delete/", views.admin_grave_delete, name="admin-grave-delete"),
     path("admin-graves/<int:record_id>/update/", views.admin_grave_update, name="admin-grave-update"),
+    path("admin-graves/<int:record_id>/inspection/", views.admin_grave_inspection, name="admin-grave-inspection"),
 
     path("admin-logout/", views.admin_logout, name="admin-logout"), 
 
