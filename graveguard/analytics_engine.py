@@ -110,10 +110,6 @@ def analyze_record(r, today):
 
     unpaid = r.payment_status_label in ("Unpaid", "Renewal due")
 
-    # Overdue days are counted from the later of (a) the day the term started and
-    # (b) the day this record entered the system. Records typed in years after the
-    # fact would otherwise show absurd delays (e.g. 1,000+ days) that nobody could
-    # verify, because the system cannot know what was paid before it existed.
     tracked_since = r.created_at.date() if r.created_at else term_start
     overdue_from = max(term_start, tracked_since)
     overdue_days = max(0, (today - overdue_from).days) if unpaid else 0

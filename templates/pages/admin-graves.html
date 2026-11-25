@@ -1,4 +1,3 @@
-{# admin-graves.html #}
 {% load static %}
 <!DOCTYPE html>
 <html lang="en">
@@ -159,18 +158,34 @@
                     <option value="reserved" {% if status_filter == "reserved" %}selected{% endif %}>Reserved</option>
                     <option value="vacant" {% if status_filter == "vacant" %}selected{% endif %}>Vacant</option>
                 </select>
+                {# keep the selected cluster when filtering #}
+                {% if cluster_filter %}<input type="hidden" name="cluster" value="{{ cluster_filter }}">{% endif %}
                 <button type="submit" class="btn-outline">Filter</button>
                 {% if query or status_filter %}
-                <a href="{% url 'admin-graves' %}" class="btn-link-clear">Clear</a>
+                <a href="{% url 'admin-graves' %}{% if cluster_filter %}?cluster={{ cluster_filter }}{% endif %}" class="btn-link-clear">Clear</a>
                 {% endif %}
             </form>
+
+            {% if clusters %}
+            <div class="cluster-bar">
+                <span class="cluster-bar-label">Cluster</span>
+                {% for c in clusters %}
+                <a href="?cluster={{ c.number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}"
+                   class="cluster-chip {% if cluster_filter == c.number|stringformat:'s' %}active{% endif %}">
+                    {{ c.number }} <span class="cluster-chip-count">{{ c.count }}</span>
+                </a>
+                {% endfor %}
+            </div>
+            {% endif %}
 
             <div class="panel">
                 <header class="panel-head">
                     <div>
                         <span class="panel-eyebrow">RECORDS</span>
                         <h2 class="panel-title">
-                            {% if records %}
+                            {% if page_obj %}
+                                {{ page_obj.paginator.count }} record{{ page_obj.paginator.count|pluralize }}{% if cluster_filter %} in Cluster {{ cluster_filter }}{% endif %}
+                            {% elif records %}
                                 {{ records|length }} record{{ records|length|pluralize }}
                             {% else %}
                                 No records yet
@@ -267,6 +282,28 @@
                         </tbody>
                     </table>
                 </div>
+
+                {% if page_obj and page_obj.paginator.num_pages > 1 %}
+                <div class="pagination">
+                    {% if page_obj.has_previous %}
+                    <a class="page-link" href="?cluster={{ cluster_filter }}&page={{ page_obj.previous_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">← Prev</a>
+                    {% else %}
+                    <span class="page-link disabled">← Prev</span>
+                    {% endif %}
+
+                    <span class="page-info">
+                        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                        · {{ page_obj.paginator.count }} record{{ page_obj.paginator.count|pluralize }}
+                    </span>
+
+                    {% if page_obj.has_next %}
+                    <a class="page-link" href="?cluster={{ cluster_filter }}&page={{ page_obj.next_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">Next →</a>
+                    {% else %}
+                    <span class="page-link disabled">Next →</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+
                 {% else %}
                 <div class="empty-state">
                     <div class="empty-mark">!</div>
@@ -618,8 +655,11 @@
 
 <script src="{% static 'js/admin-homepage.js' %}"></script>
 <script src="{% static 'js/admin-graves.js' %}"></script>
-{# admin-graves.js handles the whole inspection modal. Do not also load
-   admin-graves-inspection.js, because two scripts binding the same buttons will conflict. #}
+{% comment %}
+admin-graves.js handles the whole inspection modal.
+Do not also load admin-graves-inspection.js, because two scripts
+binding the same buttons will conflict.
+{% endcomment %}
 
 </body>
 </html>

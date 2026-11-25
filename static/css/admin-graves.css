@@ -865,3 +865,61 @@ input[type="date"] {
         gap: 4px;
     }
 }
+
+/* ---------- cluster chips ---------- */
+.cluster-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 18px;
+}
+.cluster-bar-label {
+    font-size: 11px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: #8a8a8a;
+    margin-right: 4px;
+}
+.cluster-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid #d8d2c4;
+    border-radius: 999px;
+    font-size: 13px;
+    color: #3a3a3a;
+    text-decoration: none;
+    background: #fbf9f4;
+    transition: background .15s, border-color .15s;
+}
+.cluster-chip:hover { background: #f1ede2; }
+.cluster-chip.active {
+    background: #1f3b2c;
+    border-color: #1f3b2c;
+    color: #fff;
+}
+.cluster-chip-count { font-size: 11px; opacity: .7; }
+
+/* ---------- pagination ---------- */
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+    border-top: 1px solid #ece7db;
+    font-size: 13px;
+}
+.page-link {
+    padding: 6px 14px;
+    border: 1px solid #d8d2c4;
+    border-radius: 8px;
+    color: #1f3b2c;
+    text-decoration: none;
+    background: #fff;
+}
+.page-link:hover { background: #f1ede2; }
+.page-link.disabled { opacity: .4; pointer-events: none; }
+.page-info { color: #6b6b6b; }

@@ -2161,6 +2161,46 @@ INSPECTION_POST_KEYS = (
 )
 
 
+# ============================================================
+# DATE HELPERS
+# birth_date / death_date are stored as TEXT (CharField), not
+# DateField, so anything that needs an ISO string or a pretty
+# label must parse the raw string first.
+# ============================================================
+
+def _as_date(value):
+    """Return a datetime.date from a stored date string, or None.
+
+    Handles: None, '', real date/datetime objects, and raw strings
+    via parse_human_date(). Never raises.
+    """
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    try:
+        parsed = parse_human_date(value)
+    except Exception:
+        return None
+    return parsed or None
+
+
+def _iso_or_blank(value):
+    d = _as_date(value)
+    return d.isoformat() if d else ""
+
+
+def _label_or_blank(value):
+    d = _as_date(value)
+    return f"{d:%b} {d.day}, {d.year}" if d else ""
+
+
+# ============================================================
+# INSPECTION HELPERS
+# ============================================================
+
 def _parse_inspection_form(post, status="occupied"):
     if status == "vacant":
         return None, None
@@ -2266,6 +2306,98 @@ def _add_inspection_context(context, request):
     return context
 
 
+# ============================================================
+# RECORDS PAYLOAD (feeds admin-graves.js)
+# ============================================================
+
+def _records_payload(records):
+    """
+    Build the JSON payload the graves page hands to admin-graves.js.
+
+    Returns a dict keyed by str(record.id). Every field here is read by
+    renderDetail() or openEditForm() in admin-graves.js, so keep the
+    keys in sync with those two functions.
+
+    birth_date / death_date / paid_on are stored as text, so they are
+    parsed with _as_date() before formatting.
+    """
+    payload = {}
+    for r in records:
+        payload[str(r.id)] = {
+            # --- identity / plot ---
+            "id": r.id,
+            "plot_key": r.plot_key,
+            "cluster": r.cluster,
+            "column_no": r.column_no,
+            "row_no": r.row_no,
+            "position": getattr(r, "position_label", "") or "",
+            "status": r.status,
+            "status_label": r.get_status_display(),
+
+            # --- deceased ---
+            "name": r.name or "",
+            "age": getattr(r, "age_display", "") or "",
+            "birth_text": r.birth_date or "",
+            "birth_iso": _iso_or_blank(r.birth_date),
+            "birth_label": _label_or_blank(r.birth_date),
+            "death_text": r.death_date or "",
+            "death_iso": _iso_or_blank(r.death_date),
+            "death_label": _label_or_blank(r.death_date),
+            "quote": r.quote or "",
+            "notes": r.notes or "",
+            "photo": r.photo.url if r.photo else "",
+            "photo_url": getattr(r, "photo_url", "") or "",
+
+            # --- lease ---
+            "lease_start": getattr(r, "lease_start_label", "") or "",
+            "lease_end": getattr(r, "lease_end_label", "") or "",
+            "lease_status": getattr(r, "lease_status", "") or "",
+            "lease_status_label": getattr(r, "lease_status_display", "") or "",
+            "lease_term_label": getattr(r, "lease_term_label", "") or "",
+            "renewal_count": getattr(r, "renewal_count", 0) or 0,
+            "time_left": getattr(r, "time_left_label", "") or "",
+
+            # --- payment ---
+            "is_paid": bool(getattr(r, "is_paid", False)),
+            "renewal_due": bool(getattr(r, "renewal_due", False)),
+            "payment_status": getattr(r, "payment_status_label", "Unpaid") or "Unpaid",
+            "payment_amount": getattr(r, "payment_amount_display", "") or "",
+            "total_paid": getattr(r, "total_paid_display", "") or "",
+            "payment_count": getattr(r, "payment_count", 0) or 0,
+            "paid_on": getattr(r, "paid_on_label", "") or _label_or_blank(getattr(r, "paid_on", None)),
+            "payments": [
+                {
+                    "receipt_no": p.receipt_no,
+                    "paid_on": _label_or_blank(p.paid_on),
+                    "amount": f"{p.amount:,.2f}" if p.amount is not None else "",
+                    "method": p.get_method_display() if hasattr(p, "get_method_display") else (p.method or ""),
+                    "reference_no": p.reference_no or "",
+                    "recorded_by": p.recorded_by.full_name if getattr(p, "recorded_by", None) else "",
+                }
+                for p in r.payments.all().order_by("-paid_on", "-id")
+            ],
+
+            # --- verification / audit ---
+            "verified": bool(r.verified),
+            "created_by": r.created_by.full_name if r.created_by else "",
+            "created_at": _label_or_blank(r.created_at),
+            "updated_by": r.updated_by.full_name if r.updated_by else "",
+            "updated_at": _label_or_blank(r.updated_at),
+        }
+    return payload
+
+
+# ============================================================
+# GRAVES LIST VIEW
+# ============================================================
+
+from django.core.paginator import Paginator
+from django.db.models import Q, Count
+
+
+GRAVES_PER_PAGE = 100
+
+
 @never_cache
 def admin_graves(request):
     admin, denied = _authenticate(request)
@@ -2275,8 +2407,9 @@ def admin_graves(request):
     context = _add_inspection_context(_graves_context(request, admin), request)
 
     if request.method != "POST":
-        return render(request, "pages/admin-graves.html", context)
+        return _render_graves_list(request, context)
 
+    # ---- POST (add record) ----
     if not _can_edit(admin):
         return _graves_fail(request, context, "Your account has read-only access.", "add")
 
@@ -2314,6 +2447,54 @@ def admin_graves(request):
     )
     return redirect("admin-graves")
 
+
+def _render_graves_list(request, context):
+    """GET: filter + cluster chips + paginate GRAVES_PER_PAGE per page."""
+    query = (request.GET.get("q") or "").strip()
+    status_filter = (request.GET.get("status") or "").strip()
+    cluster_filter = (request.GET.get("cluster") or "").strip()
+
+    base = MemorialRecord.objects.all()
+
+    if query:
+        base = base.filter(Q(name__icontains=query) | Q(plot_key__icontains=query))
+    if status_filter in ("occupied", "reserved", "vacant"):
+        base = base.filter(status=status_filter)
+
+    cluster_counts = (
+        base.values("cluster")
+        .annotate(total=Count("id"))
+        .order_by("cluster")
+    )
+    clusters = [
+        {"number": row["cluster"], "count": row["total"]}
+        for row in cluster_counts
+        if row["cluster"] is not None
+    ]
+
+    if not cluster_filter and clusters:
+        cluster_filter = str(clusters[0]["number"])
+
+    qs = base.order_by("cluster", "column_no", "row_no")
+    if cluster_filter.isdigit():
+        qs = qs.filter(cluster=int(cluster_filter))
+
+    paginator = Paginator(qs, GRAVES_PER_PAGE)
+    page_obj = paginator.get_page(request.GET.get("page") or 1)
+
+    page_records = list(page_obj.object_list)
+
+    context.update({
+        "records": page_records,
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "clusters": clusters,
+        "cluster_filter": cluster_filter,
+        "query": query,
+        "status_filter": status_filter,
+        "records_data": _records_payload(page_records),
+    })
+    return render(request, "pages/admin-graves.html", context)
 
 @never_cache
 def admin_grave_update(request, record_id):
@@ -2459,13 +2640,17 @@ def admin_grave_delete(request, record_id):
 
 
 # ------------------------------------------------------------
-# Mobile app API
+# Mobile app AP
 # ------------------------------------------------------------
 
+
+@never_cache
 @require_GET
 def memorial_list(request):
     records = []
-    for r in MemorialRecord.objects.all():
+    # prefetch_related avoids one database query per record, because lease_status
+    # reads each record's payments
+    for r in MemorialRecord.objects.prefetch_related("payments"):
         photo = r.photo_display
         if photo and photo.startswith("/"):
             photo = request.build_absolute_uri(photo)
@@ -2489,8 +2674,23 @@ def memorial_list(request):
     return JsonResponse({"count": len(records), "records": records})
 
 
+@never_cache
 @require_GET
 def memorials_version(request):
-    agg = MemorialRecord.objects.aggregate(last=Max("updated_at"), n=Count("id"))
-    last = agg["last"].isoformat() if agg["last"] else "0"
-    return JsonResponse({"version": f"{last}|{agg['n']}"})
+    """
+    The app downloads new data whenever this string changes. It changes when:
+      - a record is added, edited or deleted
+      - a payment is recorded (lease_status depends on payments)
+      - the day changes (lease_status and years left depend on today's date)
+    """
+    rec = MemorialRecord.objects.aggregate(last=Max("updated_at"), n=Count("id"))
+    pay = Payment.objects.aggregate(last=Max("recorded_at"), n=Count("id"))
+
+    parts = [
+        rec["last"].isoformat() if rec["last"] else "0",
+        str(rec["n"]),
+        pay["last"].isoformat() if pay["last"] else "0",
+        str(pay["n"]),
+        timezone.localdate().isoformat(),
+    ]
+    return JsonResponse({"version": "|".join(parts)})
