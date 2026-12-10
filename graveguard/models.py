@@ -924,3 +924,223 @@ class LeaseOutcome(models.Model):
             if not self.deceased_name:
                 self.deceased_name = self.memorial.name
         super().save(*args, **kwargs)
+
+
+
+# ============================================================
+# REGISTRATION / KYC
+# ============================================================
+
+PURPOSE_CHOICES = [
+    ("visitor", "Visitor (records lookup only)"),
+    ("reserve", "Reserve a plot"),
+    ("manage", "Manage a family grave"),
+]
+
+SEX_CHOICES = [("F", "Female"), ("M", "Male")]
+GENDER_OR_NONE = [("", "—")] + SEX_CHOICES
+
+CIVIL_STATUS_CHOICES = [
+    ("single", "Single"),
+    ("married", "Married"),
+    ("widowed", "Widowed"),
+    ("separated", "Separated"),
+]
+
+ID_TYPE_CHOICES = [
+    ("philsys", "PhilSys National ID"),
+    ("drivers_license", "Driver's License"),
+    ("passport", "Passport"),
+    ("umid", "UMID"),
+    ("sss", "SSS ID"),
+    ("prc", "PRC ID"),
+    ("voters", "Voter's ID"),
+    ("postal", "Postal ID"),
+    ("senior", "Senior Citizen ID"),
+]
+
+RELATION_CHOICES = [
+    ("spouse", "Spouse"),
+    ("child", "Child"),
+    ("parent", "Parent"),
+    ("sibling", "Sibling"),
+    ("grandchild", "Grandchild"),
+    ("grandparent", "Grandparent"),
+    ("niece_nephew", "Niece / Nephew"),
+    ("other_relative", "Other relative"),
+    ("legal_rep", "Legal representative"),
+]
+
+PROOF_DOC_CHOICES = [
+    ("psa_marriage", "PSA Marriage Certificate"),
+    ("psa_birth", "PSA Birth Certificate"),
+    ("death_cert_informant", "Death Certificate (you are the informant)"),
+    ("affidavit_kinship", "Affidavit of Kinship (notarized)"),
+    ("barangay_cert", "Barangay Certificate of Relationship"),
+    ("spa", "Special Power of Attorney"),
+    ("court_order", "Court Order / Letters of Administration"),
+    ("lease_receipt", "Lease receipt issued in your name"),
+]
+
+RESERVE_FOR_CHOICES = [
+    ("myself", "Myself"),
+    ("loved_one", "A loved one who passed"),
+    ("family", "My family"),
+]
+
+PAYMENT_METHOD_CHOICES = [
+    ("cash_office", "Cash at the office"),
+    ("bank_transfer", "Bank transfer"),
+    ("check", "Check"),
+    ("gcash", "GCash / E-Wallet"),
+]
+
+CLUSTER_PREF_CHOICES = [("none", "No preference")] + [
+    (str(i), f"Cluster {i}") for i in range(1, 5)
+]
+
+
+class Registration(models.Model):
+    STATUS_CHOICES = [
+        ("pending", "Pending review"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+        ("cancelled", "Cancelled"),
+    ]
+
+    reference_no = models.CharField(max_length=20, unique=True, blank=True)
+    purpose = models.CharField(max_length=20, choices=PURPOSE_CHOICES)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+
+    first_name = models.CharField(max_length=80)
+    middle_name = models.CharField(max_length=80, blank=True)
+    last_name = models.CharField(max_length=80)
+    suffix = models.CharField(max_length=10, blank=True)
+    birth_date = models.DateField(null=True, blank=True)
+    sex = models.CharField(max_length=1, choices=GENDER_OR_NONE, blank=True)
+    civil_status = models.CharField(max_length=20, choices=CIVIL_STATUS_CHOICES, blank=True)
+    nationality = models.CharField(max_length=60, blank=True)
+    mobile = models.CharField(max_length=12)
+    email = models.EmailField()
+
+    street = models.CharField(max_length=200, blank=True)
+    barangay = models.CharField(max_length=100, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    province = models.CharField(max_length=100, blank=True)
+    zip_code = models.CharField(max_length=4, blank=True)
+
+    id_type = models.CharField(max_length=30, choices=ID_TYPE_CHOICES, blank=True)
+    id_number = models.CharField(max_length=50, blank=True)
+    id_front_image = models.ImageField(upload_to="registration/ids/", null=True, blank=True)
+    selfie_image = models.ImageField(upload_to="registration/selfies/", null=True, blank=True)
+
+    reserve_for = models.CharField(max_length=20, choices=RESERVE_FOR_CHOICES, blank=True)
+    deceased = models.ForeignKey(
+        MemorialRecord, on_delete=models.PROTECT,
+        null=True, blank=True, related_name="reservations",
+    )
+    relationship = models.CharField(max_length=30, choices=RELATION_CHOICES, blank=True)
+    preferred_cluster = models.CharField(max_length=10, choices=CLUSTER_PREF_CHOICES, blank=True)
+    num_plots = models.PositiveSmallIntegerField(default=1)
+    payment_method = models.CharField(max_length=20, choices=PAYMENT_METHOD_CHOICES, blank=True)
+    reservation_notes = models.TextField(blank=True)
+
+    grave = models.ForeignKey(
+        MemorialRecord, on_delete=models.PROTECT,
+        null=True, blank=True, related_name="managed_registrations",
+    )
+    proof_doc_type = models.CharField(max_length=40, choices=PROOF_DOC_CHOICES, blank=True)
+    proof_name_on_doc = models.CharField(max_length=150, blank=True)
+    proof_document = models.FileField(upload_to="registration/proofs/", null=True, blank=True)
+
+    password = models.CharField(max_length=255)
+    agreed_terms = models.BooleanField(default=False)
+    agreed_privacy = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        AdminCredential, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="registrations_reviewed",
+    )
+    review_note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        verbose_name = "Registration"
+        verbose_name_plural = "Registrations"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status"]),
+            models.Index(fields=["purpose"]),
+            models.Index(fields=["email"]),
+            models.Index(fields=["reference_no"]),
+        ]
+
+    def __str__(self):
+        return f"{self.reference_no} · {self.full_name} ({self.get_purpose_display()})"
+
+    def set_password(self, raw):
+        from django.contrib.auth.hashers import make_password
+        self.password = make_password(raw)
+
+    def check_password(self, raw):
+        from django.contrib.auth.hashers import check_password
+        return check_password(raw, self.password)
+
+    @property
+    def full_name(self):
+        parts = [self.first_name, self.middle_name, self.last_name, self.suffix]
+        return " ".join(p for p in parts if p).strip()
+
+    @property
+    def requires_kyc(self):
+        return self.purpose in ("reserve", "manage")
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        super().clean()
+        errors = {}
+
+        if self.purpose == "reserve":
+            if not self.reserve_for:
+                errors["reserve_for"] = "Please choose who this reservation is for."
+            elif self.reserve_for == "loved_one":
+                if not self.deceased_id:
+                    errors["deceased"] = "Please select the deceased from the records."
+                if not self.relationship:
+                    errors["relationship"] = "Please specify your relationship."
+            else:
+                self.relationship = ""
+                self.deceased = None
+
+        if self.purpose == "manage":
+            if not self.grave_id:
+                errors["grave"] = "Please select the memorial record you manage."
+            if not self.relationship:
+                errors["relationship"] = "Please specify your relationship."
+
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        if not self.reference_no:
+            self.reference_no = self._generate_reference()
+
+        # Visitors skip manual review.
+        if self.purpose == "visitor" and self.status == "pending":
+            from django.utils import timezone
+            self.status = "approved"
+            if not self.reviewed_at:
+                self.reviewed_at = timezone.now()
+            if not self.review_note:
+                self.review_note = "Auto-approved (visitor account, no KYC required)."
+
+        super().save(*args, **kwargs)
+
+    def _generate_reference(self):
+        import random
+        year = date.today().year
+        while True:
+            ref = f"GG-{year}-{random.randint(10000, 99999)}"
+            if not Registration.objects.filter(reference_no=ref).exists():
+                return ref

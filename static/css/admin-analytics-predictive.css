@@ -19,6 +19,49 @@
 .page-jump-link.is-primary { background: var(--navy); border-color: var(--navy); color: var(--white); }
 .page-jump-link.is-primary:hover { background: var(--navy-light); border-color: var(--navy-light); }
 
+/* ---------- Excel download buttons ---------- */
+.btn-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 4px;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--white);
+    background: var(--green);
+    border: 1px solid var(--green);
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+    white-space: nowrap;
+}
+.btn-download:hover {
+    background: #255a3e;
+    border-color: #255a3e;
+}
+.btn-download:disabled,
+.btn-download.is-loading {
+    opacity: 0.6;
+    cursor: wait;
+}
+.btn-download svg { flex-shrink: 0; }
+
+.btn-download-sm {
+    padding: 8px 14px;
+    font-size: 10.5px;
+    letter-spacing: 1px;
+}
+
+.download-row {
+    display: flex;
+    justify-content: flex-end;
+    margin: -8px 0 18px;
+    gap: 10px;
+}
+
 /* ---------- predictive hero (flat panel) ---------- */
 .pred-hero {
     position: relative; margin: 0 0 24px; padding: 34px 34px 28px;
@@ -309,6 +352,12 @@ body.rk-open { overflow: hidden; }
     .rk-grid { grid-template-columns: 1fr; }
     .rk-insp-row { grid-template-columns: 1fr; gap: 4px; }
     .watch-wrap { overflow-x: auto; }
+    .download-row { justify-content: stretch; }
+    .download-row .btn-download { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 600px) {
+    .btn-download { padding: 9px 12px; font-size: 10.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

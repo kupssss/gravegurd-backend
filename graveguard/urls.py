@@ -36,6 +36,12 @@ urlpatterns = [
 
     path("api/memorials/", views.memorial_list),
     path("api/memorials/version/", views.memorials_version),
+
+
+    path("api/memorials/search/", views.memorial_search),
+    path("api/registration/", views.submit_registration),
+    path("api/registration/<str:reference_no>/", views.registration_status), 
+    path("api/login/", views.login_user),
 ]
 
 if settings.DEBUG:

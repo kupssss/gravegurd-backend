@@ -36,6 +36,7 @@ from .models import (
     MemorialRecord,
     Payment,
     PlotInspection,
+    Registration,         
     parse_human_date,
     term_number_from_death_text,
 )
@@ -302,6 +303,36 @@ def admin_homepage(request):
 
     overall_pct = round(total_occupied / total_plots * 100) if total_plots else 0
 
+    # --- Chart data: monthly payments for current year ---
+    monthly_payments = [0] * 12
+    for month, amount in (
+        Payment.objects
+        .filter(paid_on__year=today.year)
+        .values_list("paid_on__month", "amount")
+    ):
+        monthly_payments[month - 1] += float(amount)
+
+    # --- Chart data: monthly new records for current year ---
+    monthly_records = [0] * 12
+    for (month,) in (
+        MemorialRecord.objects
+        .filter(created_at__year=today.year)
+        .values_list("created_at__month")
+    ):
+        monthly_records[month - 1] += 1
+
+    # --- Chart data: status breakdown ---
+    status_breakdown = {
+        "Occupied": MemorialRecord.objects.filter(status="occupied").count(),
+        "Reserved": MemorialRecord.objects.filter(status="reserved").count(),
+        "Vacant": MemorialRecord.objects.filter(status="vacant").count(),
+    }
+
+    # --- Chart data: per-cluster comparison ---
+    cluster_labels = [v["name"] for v in vacancy_snapshot]
+    cluster_available = [v["available"] for v in vacancy_snapshot]
+    cluster_occupied = [v["total"] - v["available"] for v in vacancy_snapshot]
+
     return render(request, "pages/admin-homepage.html", {
         "admin": admin,
         "total_graves": total_graves,
@@ -316,6 +347,16 @@ def admin_homepage(request):
         "total_plots": total_plots,
         "overall_pct": overall_pct,
         "recent_feed": _build_recent_feed(limit=8),
+        # Chart data
+        "chart_months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+        "chart_monthly_payments": monthly_payments,
+        "chart_monthly_records": monthly_records,
+        "chart_status_labels": list(status_breakdown.keys()),
+        "chart_status_values": list(status_breakdown.values()),
+        "chart_cluster_labels": cluster_labels,
+        "chart_cluster_available": cluster_available,
+        "chart_cluster_occupied": cluster_occupied,
     })
 
 
@@ -901,8 +942,6 @@ def _build_risk_list(analyses, today, limit=10):
     return rows, details, watch_count
 
 
-# ---------- the Analytics view ----------
-
 @never_cache
 def admin_analytics(request):
     admin, denied = _authenticate(request)
@@ -995,7 +1034,6 @@ def admin_analytics(request):
     hist_dates, hist_values = collections_history(today, months=24)
     fit = fit_forecast(hist_values, horizon=6, holdout=3)
 
-    # number of payments per month, shown in the hover tooltip
     pay_counts = {}
     count_rows = (
         Payment.objects
@@ -1041,8 +1079,6 @@ def admin_analytics(request):
                 "note": "Estimate based on the pattern of past monthly collections.",
             })
     else:
-        # Not enough payment history for a statistical trend. Fall back to the lease schedule:
-        # every lease ending that month owes one fee, weighted by its renewal chance.
         by_month = {(b["date"].year, b["date"].month): b for b in renewal_forecast["buckets"]}
         schedule_rows = []
         for d in forecast_dates:
@@ -1084,7 +1120,6 @@ def admin_analytics(request):
         "forecast_total": sum(fit["values"]) if fit["usable"] else 0.0,
     }
 
-    # a real worked example for the "everyone pays / expected / conservative" explanation
     example_bucket = next((b for b in renewal_forecast["buckets"] if b["count"]), None)
     renewal_example = None
     if example_bucket:
@@ -1106,6 +1141,92 @@ def admin_analytics(request):
     risk_rows, risk_detail, watch_count = _build_risk_list(analyses, today, limit=10)
 
     readiness = data_readiness(analyses, skipped, hist_values)
+
+        # ============================================================
+    # EXCEL EXPORT PAYLOAD
+    # ============================================================
+    export_data = {
+        "generated_on": timezone.localtime().strftime("%Y-%m-%d %H:%M:%S"),
+        "kpis": [
+            {
+                "label": "Expected renewals next 12 months (PHP)",
+                "value": float(renewal_forecast["totals12"]["expected"]),
+            },
+            {
+                "label": "Outstanding now (PHP)",
+                "value": float(renewal_forecast["outstanding"]["amount"]),
+            },
+            {
+                "label": "High-risk leases",
+                "value": risk_summary["high"],
+            },
+            {
+                "label": "Total scored leases",
+                "value": risk_summary["total"],
+            },
+        ],
+        "forecast": [
+            {
+                "month": p.get("title", ""),
+                "amount": float(p.get("value", 0)),
+            }
+            for p in forecast_chart.get("points", [])
+        ],
+        "renewal_scenarios": [
+            {
+                "period": "Next 12 months",
+                "leases_ending": renewal_forecast["totals12"]["count"],
+                "conservative": float(renewal_forecast["totals12"]["conservative"]),
+                "expected": float(renewal_forecast["totals12"]["expected"]),
+                "optimistic": float(renewal_forecast["totals12"]["optimistic"]),
+            },
+            {
+                "period": "Next 24 months",
+                "leases_ending": renewal_forecast["totals24"]["count"],
+                "conservative": float(renewal_forecast["totals24"]["conservative"]),
+                "expected": float(renewal_forecast["totals24"]["expected"]),
+                "optimistic": float(renewal_forecast["totals24"]["optimistic"]),
+            },
+        ],
+        "risk_leases": [
+            {
+                "rank": r["rank"],
+                "plot_key": r["plot_key"],
+                "name": r.get("name") or "",
+                "term": r.get("term_label", ""),
+                "due_date": r.get("due_date") or "",
+                "amount_due": float(r.get("amount_due", 0)),
+                "risk_level": r.get("level", ""),
+                "risk_score": r.get("score", 0),
+                "top_reasons": "; ".join(
+                    t.get("text", "") for t in r.get("top_reasons", [])
+                ),
+            }
+            for r in risk_rows
+        ],
+        "records": {
+            "admins": live_admin_count,
+            "active_sessions": live_session_count,
+            "log_entries": live_page_views,
+            "verified": verified_count,
+            "pending": pending_count,
+            "total": donut_total,
+        },
+        "clusters": [
+            {
+                "cluster": f"Cluster {row['cluster']}",
+                "graves": row["total"],
+            }
+            for row in cluster_rows
+        ],
+        "monthly_payments": [
+            {
+                "month": p["month_label"],
+                "amount": float(p["total"]),
+            }
+            for p in payment_series
+        ],
+    }
 
     return render(request, "pages/admin-analytics.html", {
         "admin": admin,
@@ -1159,6 +1280,9 @@ def admin_analytics(request):
         "watch_count": watch_count,
         "readiness": readiness,
         "risk_rules": RISK_RULES,
+
+        # ---- excel export ----
+        "export_data": export_data,
     })
 
 @never_cache
@@ -1604,6 +1728,10 @@ def _pct(part, whole):
     return round(part / whole * 100) if whole else 0
 
 
+# How many rows to draw per cluster in the web survey map.
+MAP_ROWS = 4
+
+
 @never_cache
 def admin_vacancy(request):
     admin, denied = _authenticate(request)
@@ -1645,45 +1773,60 @@ def admin_vacancy(request):
         )
     ]
 
+    # Build lookups per cluster, then render only MAP_ROWS rows.
+    # Each cell's state follows the mobile app:
+    #   vacant                                  -> available
+    #   status in (occupied, reserved) + lease_status critical -> critical
+    #   status in (occupied, reserved) otherwise -> occupied
+    #   no record at that position               -> unsurveyed
     lookups = defaultdict(dict)
-    max_row = max_col = 0
-    for r in MemorialRecord.objects.values(
-        "cluster", "column_no", "row_no", "status", "plot_key", "name"
-    ):
-        lookups[r["cluster"]][(r["column_no"], r["row_no"])] = r
-        max_row = max(max_row, r["row_no"])
-        max_col = max(max_col, r["column_no"])
+    max_col_per_cluster = {}
+
+    for rec in MemorialRecord.objects.all():
+        key = (rec.column_no, rec.row_no)
+        lookups[rec.cluster][key] = rec
+        if rec.column_no > max_col_per_cluster.get(rec.cluster, 0):
+            max_col_per_cluster[rec.cluster] = rec.column_no
 
     cluster_grids = []
     for row in cluster_rows:
-        lookup = lookups.get(row["cluster"])
-        if not lookup:
-            continue
-
-        c_max_col = max(col for col, _ in lookup)
-        c_max_row = max(r for _, r in lookup)
+        cluster_no = row["cluster"]
+        lookup = lookups.get(cluster_no, {})
+        c_max_col = max_col_per_cluster.get(cluster_no, 0) or 1
 
         grid_rows = []
-        for row_no in range(1, c_max_row + 1):
+        for row_no in range(1, MAP_ROWS + 1):
             cells = []
             for col_no in range(1, c_max_col + 1):
                 rec = lookup.get((col_no, row_no))
                 coord = f"{row_no}-{col_no:02d}"
+
                 if rec is None:
-                    cells.append({"state": "unsurveyed", "plot_key": "",
-                                  "name": "", "coord": coord})
-                else:
                     cells.append({
-                        "state": "available" if rec["status"] == "vacant" else "occupied",
-                        "plot_key": rec["plot_key"],
-                        "name": rec["name"] or "",
+                        "state": "unsurveyed",
+                        "plot_key": "",
+                        "name": "",
+                        "coord": coord,
+                    })
+                else:
+                    if rec.status == "vacant":
+                        state = "available"
+                    elif rec.lease_status == "critical":
+                        state = "critical"
+                    else:
+                        state = "occupied"
+
+                    cells.append({
+                        "state": state,
+                        "plot_key": rec.plot_key,
+                        "name": rec.name or "",
                         "coord": coord,
                     })
             grid_rows.append({"row_no": row_no, "cells": cells})
 
         cluster_grids.append({
-            "cluster_no": row["cluster"],
-            "cluster_name": f"Cluster {row['cluster']}",
+            "cluster_no": cluster_no,
+            "cluster_name": f"Cluster {cluster_no}",
             "max_col": c_max_col,
             "rows": grid_rows,
             "total": row["total"],
@@ -1704,8 +1847,6 @@ def admin_vacancy(request):
         "next_open": next_open,
         "cluster_grids": cluster_grids,
         "has_data": total_plots > 0,
-        "max_row": max_row,
-        "max_col": max_col,
     })
 
 
@@ -2644,12 +2785,24 @@ def admin_grave_delete(request, record_id):
 # ------------------------------------------------------------
 
 
+import json
+from datetime import datetime
+
+from django.core.exceptions import ValidationError
+from django.db.models import Count, Max, Q
+from django.http import JsonResponse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_http_methods
+
+from .models import MemorialRecord, Payment, Registration
+
+
 @never_cache
 @require_GET
 def memorial_list(request):
     records = []
-    # prefetch_related avoids one database query per record, because lease_status
-    # reads each record's payments
     for r in MemorialRecord.objects.prefetch_related("payments"):
         photo = r.photo_display
         if photo and photo.startswith("/"):
@@ -2677,12 +2830,6 @@ def memorial_list(request):
 @never_cache
 @require_GET
 def memorials_version(request):
-    """
-    The app downloads new data whenever this string changes. It changes when:
-      - a record is added, edited or deleted
-      - a payment is recorded (lease_status depends on payments)
-      - the day changes (lease_status and years left depend on today's date)
-    """
     rec = MemorialRecord.objects.aggregate(last=Max("updated_at"), n=Count("id"))
     pay = Payment.objects.aggregate(last=Max("recorded_at"), n=Count("id"))
 
@@ -2694,3 +2841,314 @@ def memorials_version(request):
         timezone.localdate().isoformat(),
     ]
     return JsonResponse({"version": "|".join(parts)})
+
+
+@never_cache
+@require_GET
+def memorial_search(request):
+    q = (request.GET.get("q") or "").strip()
+    if len(q) < 2:
+        return JsonResponse({"results": []})
+
+    qs = (
+        MemorialRecord.objects
+        .filter(status="occupied")
+        .filter(Q(name__icontains=q) | Q(plot_key__icontains=q))
+        .order_by("name")[:15]
+    )
+
+    results = [{
+        "id": m.pk,
+        "key": m.plot_key,
+        "name": m.name,
+        "cluster": m.cluster,
+        "column": m.column_no,
+        "row": m.row_no,
+        "birth_date": m.birth_date,
+        "death_date": m.death_date,
+        "lease_status": m.lease_status,
+    } for m in qs]
+
+    return JsonResponse({"results": results})
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def submit_registration(request):
+    if request.content_type and request.content_type.startswith("multipart/"):
+        data = request.POST
+        files = request.FILES
+    else:
+        try:
+            data = json.loads(request.body.decode("utf-8"))
+            files = {}
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({"error": "Invalid JSON body."}, status=400)
+
+    def _int(v):
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return None
+
+    def _bool(v):
+        if isinstance(v, bool):
+            return v
+        return str(v).lower() in ("1", "true", "yes", "on")
+
+    def _date(v):
+        if not v:
+            return None
+        try:
+            return datetime.strptime(v, "%Y-%m-%d").date()
+        except ValueError:
+            return None
+
+    purpose = (data.get("purpose") or "").strip()
+    if purpose not in ("visitor", "reserve", "manage"):
+        return JsonResponse({"error": "Invalid purpose."}, status=400)
+
+    password = (data.get("password") or "").strip()
+    if len(password) < 8:
+        return JsonResponse(
+            {"error": "Password must be at least 8 characters."}, status=400,
+        )
+
+    agreed_terms = _bool(data.get("agreed_terms"))
+    agreed_privacy = _bool(data.get("agreed_privacy"))
+    if not agreed_terms or not agreed_privacy:
+        return JsonResponse(
+            {"error": "You must accept the terms and privacy consent."},
+            status=400,
+        )
+
+    reg = Registration(
+        purpose=purpose,
+        first_name=(data.get("first_name") or "").strip(),
+        middle_name=(data.get("middle_name") or "").strip(),
+        last_name=(data.get("last_name") or "").strip(),
+        suffix=(data.get("suffix") or "").strip(),
+        birth_date=_date(data.get("birth_date")),
+        sex=(data.get("sex") or "").strip(),
+        civil_status=(data.get("civil_status") or "").strip(),
+        nationality=(data.get("nationality") or "").strip(),
+        mobile=(data.get("mobile") or "").strip(),
+        email=(data.get("email") or "").strip(),
+        street=(data.get("street") or "").strip(),
+        barangay=(data.get("barangay") or "").strip(),
+        city=(data.get("city") or "").strip(),
+        province=(data.get("province") or "").strip(),
+        zip_code=(data.get("zip_code") or "").strip(),
+        id_type=(data.get("id_type") or "").strip(),
+        id_number=(data.get("id_number") or "").strip(),
+        reserve_for=(data.get("reserve_for") or "").strip(),
+        relationship=(data.get("relationship") or "").strip(),
+        preferred_cluster=(data.get("preferred_cluster") or "").strip(),
+        num_plots=_int(data.get("num_plots")) or 1,
+        payment_method=(data.get("payment_method") or "").strip(),
+        reservation_notes=(data.get("reservation_notes") or "").strip(),
+        proof_doc_type=(data.get("proof_doc_type") or "").strip(),
+        proof_name_on_doc=(data.get("proof_name_on_doc") or "").strip(),
+        agreed_terms=agreed_terms,
+        agreed_privacy=agreed_privacy,
+        id_front_image=files.get("id_front"),
+        selfie_image=files.get("selfie"),
+        proof_document=files.get("proof"),
+    )
+
+    deceased_id = _int(data.get("deceased_id"))
+    if deceased_id:
+        reg.deceased = MemorialRecord.objects.filter(pk=deceased_id).first()
+
+    grave_id = _int(data.get("grave_id"))
+    if grave_id:
+        reg.grave = MemorialRecord.objects.filter(pk=grave_id).first()
+
+    reg.set_password(password)
+
+    try:
+        reg.full_clean()
+        reg.save()
+    except ValidationError as e:
+        return JsonResponse(
+            {"error": "Validation failed.", "errors": e.message_dict},
+            status=400,
+        )
+
+    return JsonResponse({
+        "ok": True,
+        "reference_no": reg.reference_no,
+        "status": reg.status,
+        "message": _registration_message(reg),
+    })
+
+
+def _registration_message(reg):
+    if reg.purpose == "visitor":
+        return (
+            "Your visitor account is ready. Log in to browse records and "
+            "check plot locations. Reserving plots and managing a family "
+            "grave require an upgraded account."
+        )
+    if reg.purpose == "reserve":
+        return (
+            "Reservation request received. Our team will review it within "
+            "1-3 business days and email you the result."
+        )
+    return (
+        "Verification in progress. We are checking your proof of relationship. "
+        "You will receive an email once it is reviewed."
+    )
+
+@never_cache
+@require_GET
+def registration_status(request, reference_no):
+    reg = Registration.objects.filter(reference_no=reference_no).first()
+    if not reg:
+        return JsonResponse({"error": "Not found."}, status=404)
+    return JsonResponse({
+        "reference_no": reg.reference_no,
+        "status": reg.status,
+        "status_label": reg.get_status_display(),
+        "purpose": reg.purpose,
+        "review_note": reg.review_note,
+        "created_at": reg.created_at.isoformat(),
+    })
+def _record_payload(m):
+    """Small JSON description of a MemorialRecord (or None)."""
+    if m is None:
+        return None
+
+    end = m.lease_end_date
+    return {
+        "id": m.pk,
+        "key": m.plot_key,
+        "cluster": m.cluster,
+        "column": m.column_no,
+        "row": m.row_no,
+        "status": m.status,
+        "name": m.name,
+        "birth_date": m.birth_date,
+        "death_date": m.death_date,
+        "quote": m.quote,
+        "lease_years": m.lease_years,
+        "lease_status": m.lease_status,
+        # real lease info computed by the model
+        "lease_term_label": m.lease_term_label,
+        "lease_end_date": end.isoformat() if end else None,
+        "time_left_label": m.time_left_label,
+        "renewal_due": m.renewal_due,
+        "payment_status_label": m.payment_status_label,
+    }
+
+
+def _user_payload(reg):
+    return {
+        "reference_no": reg.reference_no,
+        "full_name": reg.full_name,
+        "first_name": reg.first_name,
+        "last_name": reg.last_name,
+        "email": reg.email,
+        "mobile": reg.mobile,
+        "purpose": reg.purpose,
+        "purpose_label": reg.get_purpose_display(),
+        "requires_kyc": reg.requires_kyc,
+        "created_at": reg.created_at.isoformat(),
+
+        "linked_grave_id": reg.grave_id,
+        "linked_deceased_id": reg.deceased_id,
+        "grave": _record_payload(reg.grave),        # manage accounts
+        "deceased": _record_payload(reg.deceased),  # reserve accounts
+
+        "relationship": reg.relationship,
+        "relationship_label": (
+            reg.get_relationship_display() if reg.relationship else ""
+        ),
+        "reserve_for": reg.reserve_for,
+        "reserve_for_label": (
+            reg.get_reserve_for_display() if reg.reserve_for else ""
+        ),
+        "preferred_cluster": reg.preferred_cluster,
+        "num_plots": reg.num_plots,
+        "payment_method": reg.payment_method,
+        "payment_method_label": (
+            reg.get_payment_method_display() if reg.payment_method else ""
+        ),
+    }
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def login_user(request):
+    """
+    POST /api/login/
+    Body (JSON or form): email, password
+    """
+    if request.content_type and request.content_type.startswith("multipart/"):
+        data = request.POST
+    else:
+        try:
+            data = json.loads(request.body.decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({"error": "Invalid request body."}, status=400)
+
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+
+    if not email or not password:
+        return JsonResponse(
+            {"error": "Email and password are required."}, status=400,
+        )
+
+    reg = (
+        Registration.objects
+        .select_related("grave", "deceased")
+        .filter(email__iexact=email)
+        .order_by("-created_at")
+        .first()
+    )
+
+    if reg is None or not reg.check_password(password):
+        return JsonResponse({
+            "ok": False,
+            "code": "invalid_credentials",
+            "error": "That email and password combination doesn't match any account.",
+        }, status=401)
+
+    if reg.status == "pending":
+        return JsonResponse({
+            "ok": False,
+            "code": "pending",
+            "status": reg.status,
+            "reference_no": reg.reference_no,
+            "error": "Your account is still under review. We'll email you once it's approved.",
+        }, status=403)
+
+    if reg.status == "rejected":
+        return JsonResponse({
+            "ok": False,
+            "code": "rejected",
+            "status": reg.status,
+            "reference_no": reg.reference_no,
+            "review_note": reg.review_note,
+            "error": "Your registration was not approved. Check the reason below.",
+        }, status=403)
+
+    if reg.status == "cancelled":
+        return JsonResponse({
+            "ok": False,
+            "code": "cancelled",
+            "status": reg.status,
+            "reference_no": reg.reference_no,
+            "error": "This registration has been cancelled. Please register again or contact support.",
+        }, status=403)
+
+    if reg.status == "approved":
+        return JsonResponse({"ok": True, "user": _user_payload(reg)})
+
+    return JsonResponse({
+        "ok": False,
+        "code": "unknown",
+        "error": "We couldn't sign you in. Please contact support.",
+    }, status=400)
+

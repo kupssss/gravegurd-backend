@@ -1,4 +1,5 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.utils.html import format_html
 
 from .models import (
     AdminCredential,
@@ -7,6 +8,7 @@ from .models import (
     MemorialRecord,
     Payment,
     PlotInspection,
+    Registration,
 )
 
 
@@ -40,7 +42,7 @@ class AdminCredentialAdmin(admin.ModelAdmin):
 
 
 # ============================================================
-# PAYMENT (inline on the memorial page, read-only)
+# INLINES
 # ============================================================
 
 class PaymentInline(admin.TabularInline):
@@ -54,15 +56,7 @@ class PaymentInline(admin.TabularInline):
         return False
 
 
-# ============================================================
-# PLOT INSPECTION (inline on the memorial page, editable)
-# ============================================================
-
 class PlotInspectionInline(admin.TabularInline):
-    """
-    Add inspections right on the memorial record page.
-    Ratings are 1 (worst) to 5 (best). Notes are optional and not used in the score.
-    """
     model = PlotInspection
     extra = 1
     fields = ("inspected_on", "cleanliness", "offerings", "plaque_condition", "notes", "inspected_by")
@@ -108,8 +102,6 @@ class MemorialRecordAdmin(admin.ModelAdmin):
     def get_readonly_fields(self, request, obj=None):
         ro = list(self._always_readonly)
         if obj:
-            # After the record exists, payments go through the Payment form
-            # so every payment is validated and has a receipt.
             ro += ["payment_amount", "is_paid", "paid_on"]
         return ro
 
@@ -121,7 +113,6 @@ class MemorialRecordAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
     def save_formset(self, request, form, formset, change):
-        """Stamp new inspections with the staff member who entered them."""
         instances = formset.save(commit=False)
         me = _current_admin(request)
         for obj in instances:
@@ -150,7 +141,6 @@ class PaymentAdmin(admin.ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         if obj:
-            # Payments are financial records: once saved they cannot be edited.
             return (
                 "memorial", "amount", "paid_on", "receipt_no", "method",
                 "reference_no", "note", "recorded_by", "recorded_at",
@@ -167,7 +157,7 @@ class PaymentAdmin(admin.ModelAdmin):
 
 
 # ============================================================
-# PLOT INSPECTION (stand-alone list, to browse all inspections)
+# PLOT INSPECTION
 # ============================================================
 
 @admin.register(PlotInspection)
@@ -232,3 +222,99 @@ class AdminLogAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+# ============================================================
+# REGISTRATION
+# ============================================================
+
+@admin.register(Registration)
+class RegistrationAdmin(admin.ModelAdmin):
+    list_display = (
+        "reference_no", "full_name", "purpose_badge", "status_badge",
+        "reserve_for_label", "linked_grave", "email", "mobile", "created_at",
+    )
+    list_filter = ("purpose", "status", "reserve_for", "agreed_terms", "created_at")
+    search_fields = (
+        "reference_no", "first_name", "last_name",
+        "email", "mobile", "deceased__name", "grave__name",
+    )
+    date_hierarchy = "created_at"
+    readonly_fields = ("reference_no", "created_at", "reviewed_at")
+    ordering = ("-created_at",)
+    list_per_page = 25
+    autocomplete_fields = ("deceased", "grave")
+    actions = ["approve_selected", "reject_selected"]
+
+    fieldsets = (
+        ("Meta", {"fields": ("reference_no", "purpose", "status")}),
+        ("Identity", {"fields": (
+            ("first_name", "middle_name", "last_name", "suffix"),
+            ("birth_date", "sex", "civil_status", "nationality"),
+            ("mobile", "email"),
+        )}),
+        ("Home address (KYC)", {"classes": ("collapse",), "fields": (
+            ("street", "barangay"), ("city", "province", "zip_code"),
+        )}),
+        ("Government ID (KYC)", {"classes": ("collapse",), "fields": (
+            ("id_type", "id_number"), ("id_front_image", "selfie_image"),
+        )}),
+        ("Reservation (purpose = reserve)", {"classes": ("collapse",), "fields": (
+            "reserve_for", "deceased", "relationship",
+            ("preferred_cluster", "num_plots", "payment_method"),
+            "reservation_notes",
+        )}),
+        ("Family-grave proof (purpose = manage)", {"classes": ("collapse",), "fields": (
+            "grave", ("proof_doc_type", "proof_name_on_doc", "proof_document"),
+        )}),
+        ("Account & consent", {"fields": (
+            "password", ("agreed_terms", "agreed_privacy"),
+        )}),
+        ("Review", {"fields": ("reviewed_by", "reviewed_at", "review_note")}),
+        ("Audit", {"classes": ("collapse",), "fields": ("created_at",)}),
+    )
+
+    @admin.display(description="Purpose", ordering="purpose")
+    def purpose_badge(self, obj):
+        colors = {"visitor": "#5f6f81", "reserve": "#2f6b2f", "manage": "#8a3a1b"}
+        return format_html(
+            '<span style="background:{};color:#fff;padding:2px 8px;'
+            'border-radius:10px;font-size:11px;font-weight:600;">{}</span>',
+            colors.get(obj.purpose, "#666"), obj.get_purpose_display(),
+        )
+
+    @admin.display(description="Status", ordering="status")
+    def status_badge(self, obj):
+        colors = {
+            "pending": "#b58900", "approved": "#2f6b2f",
+            "rejected": "#b02a2a", "cancelled": "#666",
+        }
+        return format_html(
+            '<span style="background:{};color:#fff;padding:2px 8px;'
+            'border-radius:10px;font-size:11px;font-weight:600;">{}</span>',
+            colors.get(obj.status, "#666"), obj.get_status_display(),
+        )
+
+    @admin.display(description="Reserve for")
+    def reserve_for_label(self, obj):
+        return obj.get_reserve_for_display() if obj.reserve_for else "—"
+
+    @admin.display(description="Linked grave")
+    def linked_grave(self, obj):
+        m = obj.grave if obj.purpose == "manage" else obj.deceased
+        if not m:
+            return "—"
+        return format_html(
+            '<a href="/admin/core/memorialrecord/{}/change/">{}</a>',
+            m.pk, m.name or m.plot_key,
+        )
+
+    @admin.action(description="Approve selected registrations")
+    def approve_selected(self, request, queryset):
+        updated = queryset.update(status="approved")
+        self.message_user(request, f"{updated} approved.", messages.SUCCESS)
+
+    @admin.action(description="Reject selected registrations")
+    def reject_selected(self, request, queryset):
+        updated = queryset.update(status="rejected")
+        self.message_user(request, f"{updated} rejected.", messages.WARNING)

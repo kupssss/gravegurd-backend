@@ -458,6 +458,25 @@ button { font-family: inherit; cursor: pointer; }
 }
 
 /* ============================================================
+   CHARTS
+============================================================ */
+.charts-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 24px;
+    margin-bottom: 24px;
+}
+.chart-panel { margin-bottom: 0; }
+.chart-panel-full { margin-bottom: 24px; }
+
+.chart-wrap {
+    position: relative;
+    padding: 20px 24px 24px;
+    height: 320px;
+}
+.chart-wrap-doughnut { height: 320px; }
+
+/* ============================================================
    TWO-COL LAYOUT
 ============================================================ */
 .two-col {
@@ -777,53 +796,7 @@ button { font-family: inherit; cursor: pointer; }
 }
 
 /* ============================================================
-   RESPONSIVE
-============================================================ */
-@media (max-width: 1180px) {
-    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-    .kpi:nth-child(2) { border-right: none; }
-    .kpi:nth-child(1), .kpi:nth-child(2) { border-bottom: 1px solid var(--border); }
-    .two-col { grid-template-columns: 1fr; }
-    .vacancy-grid { grid-template-columns: repeat(2, 1fr); }
-    .vacancy-cluster:nth-child(2) { border-right: none; }
-    .vacancy-cluster:nth-child(1), .vacancy-cluster:nth-child(2) { border-bottom: 1px solid var(--border); }
-}
-
-@media (max-width: 900px) {
-    .sidebar {
-        transform: translateX(-100%);
-        box-shadow: var(--shadow-lg);
-    }
-    .sidebar.open { transform: translateX(0); }
-    .sidebar-overlay.open { display: block; }
-    .main-area { margin-left: 0; }
-    .sidebar-toggle { display: flex; }
-    .page { padding: 28px 20px 48px; }
-    .topbar-inner { padding: 0 20px; }
-    .page-head { flex-direction: column; gap: 20px; }
-    .page-head-actions { width: 100%; }
-    .page-head-actions a { flex: 1; justify-content: center; }
-    .topbar-right { display: none; }
-}
-
-@media (max-width: 600px) {
-    .page-title { font-size: 26px; }
-    .kpi-grid { grid-template-columns: 1fr; }
-    .kpi { border-right: none; border-bottom: 1px solid var(--border); }
-    .kpi:last-child { border-bottom: none; }
-    .vacancy-grid { grid-template-columns: 1fr; }
-    .vacancy-cluster { border-right: none; border-bottom: 1px solid var(--border); }
-    .vacancy-cluster:last-child { border-bottom: none; }
-    .panel-head { padding: 18px 20px; flex-direction: column; align-items: flex-start; gap: 10px; }
-    .panel-title { font-size: 17px; }
-    .activity-item { padding: 14px 20px; gap: 12px; }
-    .activity-time { font-size: 10px; }
-    .qa { padding: 14px 16px; }
-    .notice-card { padding: 18px 20px; }
-    .btn-outline, .btn-primary { padding: 10px 14px; font-size: 11px; }
-}
-/* ============================================================
-   EMPTY STATE (used when no real data exists yet)
+   EMPTY STATE
 ============================================================ */
 .empty-state {
     padding: 56px 32px;
@@ -959,8 +932,6 @@ button { font-family: inherit; cursor: pointer; }
     font-size: 0.85rem;
     color: var(--muted, #8a7f6d);
 }
-
-/* The occupancy bar — the original had a broken <spanstyle= tag */
 .vc-bar {
     height: 6px;
     background: #ece6d8;
@@ -975,7 +946,6 @@ button { font-family: inherit; cursor: pointer; }
     border-radius: 999px;
     transition: width 0.4s ease;
 }
-
 .vc-detail {
     display: flex;
     justify-content: space-between;
@@ -984,8 +954,36 @@ button { font-family: inherit; cursor: pointer; }
 }
 
 /* ============================================================
-   Responsive — stack the summary strip on small screens
-   ============================================================ */
+   RESPONSIVE
+============================================================ */
+@media (max-width: 1180px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .kpi:nth-child(2) { border-right: none; }
+    .kpi:nth-child(1), .kpi:nth-child(2) { border-bottom: 1px solid var(--border); }
+    .two-col { grid-template-columns: 1fr; }
+    .vacancy-grid { grid-template-columns: repeat(2, 1fr); }
+    .vacancy-cluster:nth-child(2) { border-right: none; }
+    .vacancy-cluster:nth-child(1), .vacancy-cluster:nth-child(2) { border-bottom: 1px solid var(--border); }
+    .charts-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 900px) {
+    .sidebar {
+        transform: translateX(-100%);
+        box-shadow: var(--shadow-lg);
+    }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-overlay.open { display: block; }
+    .main-area { margin-left: 0; }
+    .sidebar-toggle { display: flex; }
+    .page { padding: 28px 20px 48px; }
+    .topbar-inner { padding: 0 20px; }
+    .page-head { flex-direction: column; gap: 20px; }
+    .page-head-actions { width: 100%; }
+    .page-head-actions a { flex: 1; justify-content: center; }
+    .topbar-right { display: none; }
+}
+
 @media (max-width: 720px) {
     .vacancy-summary {
         grid-template-columns: repeat(2, 1fr);
@@ -993,4 +991,23 @@ button { font-family: inherit; cursor: pointer; }
     .vs-num {
         font-size: 1.3rem;
     }
+}
+
+@media (max-width: 600px) {
+    .page-title { font-size: 26px; }
+    .kpi-grid { grid-template-columns: 1fr; }
+    .kpi { border-right: none; border-bottom: 1px solid var(--border); }
+    .kpi:last-child { border-bottom: none; }
+    .vacancy-grid { grid-template-columns: 1fr; }
+    .vacancy-cluster { border-right: none; border-bottom: 1px solid var(--border); }
+    .vacancy-cluster:last-child { border-bottom: none; }
+    .panel-head { padding: 18px 20px; flex-direction: column; align-items: flex-start; gap: 10px; }
+    .panel-title { font-size: 17px; }
+    .activity-item { padding: 14px 20px; gap: 12px; }
+    .activity-time { font-size: 10px; }
+    .qa { padding: 14px 16px; }
+    .notice-card { padding: 18px 20px; }
+    .btn-outline, .btn-primary { padding: 10px 14px; font-size: 11px; }
+    .chart-wrap { height: 260px; padding: 14px 16px 18px; }
+    .chart-wrap-doughnut { height: 280px; }
 }

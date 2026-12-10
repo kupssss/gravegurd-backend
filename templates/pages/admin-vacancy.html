@@ -17,7 +17,6 @@
 
 <div class="app-shell">
 
-    <!-- ============ SIDEBAR ============ -->
     <aside class="sidebar" id="sidebar">
 
         <a href="{% url 'admin-homepage' %}" class="sidebar-brand">
@@ -126,7 +125,6 @@
         </div>
     </aside>
 
-    <!-- ============ MAIN ============ -->
     <div class="main-area">
 
         <header class="topbar">
@@ -151,7 +149,6 @@
 
         <main class="page">
 
-            <!-- Page head -->
             <div class="page-head">
                 <div class="page-head-left">
                     <span class="page-eyebrow">RECORDS OFFICE · VACANCY</span>
@@ -178,7 +175,6 @@
                 </div>
             </div>
 
-            <!-- Vacancy highlight -->
             <section class="vacancy-hero">
                 <div class="vh-main">
                     <span class="vh-eyebrow">OPEN GROUND</span>
@@ -225,7 +221,6 @@
                 </div>
             </section>
 
-            <!-- Survey summary strip -->
             <div class="survey-strip">
                 <div class="survey-cell">
                     <span class="survey-label">Total Plots</span>
@@ -252,10 +247,8 @@
                 </div>
             </div>
 
-            <!-- Main two-col: map left, vacancy lists + rules right -->
             <div class="map-grid">
 
-                <!-- LEFT: the survey map -->
                 <div class="panel panel-map" id="plotSurvey">
                     <header class="panel-head">
                         <div>
@@ -277,6 +270,10 @@
                                     Occupied
                                 </span>
                                 <span class="map-legend-item">
+                                    <span class="map-mark map-mark-crit"></span>
+                                    Critical
+                                </span>
+                                <span class="map-legend-item">
                                     <span class="map-mark map-mark-unk"></span>
                                     Unsurveyed
                                 </span>
@@ -295,7 +292,7 @@
                                         <span>{{ grid.total|floatformat:"0g" }} total</span>
                                     </span>
                                 </div>
-                                <div class="plot-grid" role="grid"
+                                <div class="plot-grid" role="grid"style="grid-template-columns: repeat({{ grid.max_col }}, 1fr);"
                                      aria-label="Plot survey grid for {{ grid.cluster_name }}">
                                     {% for row in grid.rows %}
                                         {% for cell in row.cells %}
@@ -335,7 +332,6 @@
                     </div>
                 </div>
 
-                <!-- RIGHT: vacancy lists, legend and rules -->
                 <div class="side-stack">
 
                     <div class="panel">
@@ -357,7 +353,14 @@
                                 <span class="legend-mark legend-mark-occ"></span>
                                 <div>
                                     <strong>Occupied</strong>
-                                    <p>Plot has a recorded burial.</p>
+                                    <p>Plot has a recorded burial and lease is active.</p>
+                                </div>
+                            </div>
+                            <div class="legend-row">
+                                <span class="legend-mark legend-mark-crit"></span>
+                                <div>
+                                    <strong>Critical</strong>
+                                    <p>Plot is occupied but its lease is expiring, overdue, or unpaid.</p>
                                 </div>
                             </div>
                             <div class="legend-row">
@@ -391,7 +394,6 @@
 
             </div>
 
-            <!-- Vacancy lists -->
             <div class="vacancy-lists">
                 <div class="panel panel-vacancy">
                     <header class="panel-head">
@@ -443,7 +445,6 @@
                 </div>
             </div>
 
-            <!-- Cluster ledger -->
             <div class="panel">
                 <header class="panel-head">
                     <div>
@@ -510,7 +511,6 @@
                 </div>
             </div>
 
-            <!-- Page footer note -->
             <div class="page-foot">
                 <div class="foot-line"></div>
                 <p class="foot-note">

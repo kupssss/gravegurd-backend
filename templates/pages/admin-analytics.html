@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="{% static 'css/admin-analytics.css' %}">
     <link rel="stylesheet" href="{% static 'css/admin-analytics-extra.css' %}">
     <link rel="stylesheet" href="{% static 'css/admin-analytics-predictive.css' %}">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 
@@ -170,6 +171,13 @@
                         <a href="#predictive" class="page-jump-link is-primary">Predictive analytics</a>
                         <a href="#record-analytics" class="page-jump-link">Record analytics</a>
                     </div>
+                    <button type="button" id="downloadAllBtn" class="btn-download">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"
+                                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        Download Excel
+                    </button>
                 </div>
             </div>
 
@@ -247,6 +255,16 @@
                     <div class="counter-value">{% if forecast_accuracy.wape_pct is not None %}{{ forecast_accuracy.wape_pct }}%{% else %}—{% endif %}</div>
                     <div class="counter-foot">{% if forecast_accuracy.usable %}back-tested, {{ forecast_accuracy.method_label }}{% else %}needs {{ forecast_info.months_needed }}+ months of payments{% endif %}</div>
                 </div>
+            </div>
+
+            <div class="download-row">
+                <button type="button" id="downloadPredictiveBtn" class="btn-download btn-download-sm">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"
+                              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Export predictive data
+                </button>
             </div>
 
             <!-- ============ Trend forecast chart ============ -->
@@ -750,6 +768,16 @@
                 </div>
             </div>
 
+            <div class="download-row">
+                <button type="button" id="downloadRecordsBtn" class="btn-download btn-download-sm">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"
+                              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Export records data
+                </button>
+            </div>
+
             <!-- Main chart: activity over time -->
             <div class="panel chart-panel">
                 <header class="panel-head">
@@ -1091,8 +1119,10 @@
 </div>
 
 {{ risk_detail|json_script:"riskDetailData" }}
+{{ export_data|json_script:"analyticsExportData" }}
 
 <script src="{% static 'js/admin-analytics.js' %}"></script>
 <script src="{% static 'js/admin-analytics-predictive.js' %}"></script>
+<script src="{% static 'js/admin-analytics-export.js' %}"></script>
 </body>
 </html>
