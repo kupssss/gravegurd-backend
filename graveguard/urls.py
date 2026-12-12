@@ -31,6 +31,18 @@ urlpatterns = [
     path("admin-graves/<int:record_id>/update/", views.admin_grave_update, name="admin-grave-update"),
     path("admin-graves/<int:record_id>/inspection/", views.admin_grave_inspection, name="admin-grave-inspection"),
 
+    path("admin-users/", views.admin_users, name="admin-users"),
+
+    path("admin-messages/", views.admin_messages, name="admin-messages"),
+    path("admin-messages/<str:ticket_no>/", views.admin_message_thread, name="admin-message-thread"),
+
+    path("api/logout/", views.logout_user),
+    path("api/tickets/", views.tickets_collection),
+    path("api/tickets/live-agent/", views.live_agent_request), 
+    path("api/tickets/<str:ticket_no>/", views.ticket_detail),
+    path("api/tickets/<str:ticket_no>/reply/", views.ticket_reply),
+    path("api/tickets/<str:ticket_no>/close/", views.ticket_close),
+
     path("admin-logout/", views.admin_logout, name="admin-logout"), 
 
 

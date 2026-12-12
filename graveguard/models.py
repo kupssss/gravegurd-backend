@@ -1144,3 +1144,214 @@ class Registration(models.Model):
             ref = f"GG-{year}-{random.randint(10000, 99999)}"
             if not Registration.objects.filter(reference_no=ref).exists():
                 return ref
+
+# ============================================================
+# PASTE AT THE BOTTOM OF core/models.py
+# ============================================================
+import secrets
+from django.db import models
+from django.utils import timezone
+
+
+# ============================================================
+# MOBILE AUTH TOKEN  (issued at login, deleted at logout)
+# ============================================================
+
+class AuthToken(models.Model):
+    key = models.CharField(max_length=64, unique=True, db_index=True)
+    registration = models.ForeignKey(
+        "Registration", on_delete=models.CASCADE, related_name="auth_tokens",
+    )
+    device = models.CharField(max_length=120, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Token for {self.registration.email} ({self.created_at:%Y-%m-%d})"
+
+    @classmethod
+    def issue(cls, registration, device=""):
+        return cls.objects.create(
+            registration=registration,
+            key=secrets.token_hex(32),
+            device=device[:120],
+        )
+
+
+# ============================================================
+# SUPPORT TICKETS (general inquiries / messages)
+# ============================================================
+
+class Ticket(models.Model):
+    TOPIC_CHOICES = [
+        ("plot_inquiry", "Plot inquiry"),
+        ("reservation", "Reservation"),
+        ("records", "Records / memorial information"),
+        ("payment", "Payment / lease"),
+        ("account", "Account / registration"),
+        ("feedback", "Feedback / suggestion"),
+        ("live_agent", "Live agent (from chatbot)"),   # NEW
+        ("other", "Other"),
+    ]
+    # Topics only accounts with purpose == "reserve" may open.
+    RESERVE_ONLY_TOPICS = ("plot_inquiry", "reservation")
+
+    STATUS_CHOICES = [
+        ("open", "Open"),
+        ("in_progress", "In progress"),
+        ("answered", "Answered"),
+        ("closed", "Closed"),
+    ]
+    PRIORITY_CHOICES = [
+        ("low", "Low"),
+        ("normal", "Normal"),
+        ("high", "High"),
+    ]
+    SOURCE_CHOICES = [                                   # NEW
+        ("app", "Messages screen"),
+        ("chatbot", "Chatbot live agent"),
+    ]
+    CLOSED_BY_CHOICES = [("user", "User"), ("admin", "Staff")]   # NEW
+
+    ticket_no = models.CharField(max_length=20, unique=True, blank=True)
+    topic = models.CharField(max_length=20, choices=TOPIC_CHOICES, default="other")
+    subject = models.CharField(max_length=150)
+    message = models.TextField()
+
+    registration = models.ForeignKey(
+        "Registration", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="tickets",
+    )
+    sender_name = models.CharField(max_length=200)
+    sender_email = models.EmailField()
+    sender_phone = models.CharField(max_length=20, blank=True)
+
+    memorial = models.ForeignKey(
+        "MemorialRecord", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="tickets",
+    )
+
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default="open")
+    priority = models.CharField(max_length=10, choices=PRIORITY_CHOICES, default="normal")
+    source = models.CharField(max_length=10, choices=SOURCE_CHOICES, default="app")   # NEW
+    assigned_to = models.ForeignKey(
+        "AdminCredential", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="assigned_tickets",
+    )
+
+    admin_unread = models.BooleanField(default=True)
+    user_unread = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    # Newest message from EITHER side. The app sorts the inbox by this, so a
+    # ticket jumps to the top when staff reply (even on its very first reply).
+    last_activity_at = models.DateTimeField(default=timezone.now, db_index=True)   # NEW
+    last_reply_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.CharField(                                                  # NEW
+        max_length=5, choices=CLOSED_BY_CHOICES, blank=True, default="",
+    )
+
+    class Meta:
+        ordering = ["-last_activity_at", "-created_at"]
+        indexes = [
+            models.Index(fields=["status"]),
+            models.Index(fields=["topic"]),
+            models.Index(fields=["ticket_no"]),
+            models.Index(fields=["sender_email"]),
+        ]
+
+    def __str__(self):
+        return f"{self.ticket_no} · {self.subject}"
+
+    @property
+    def is_closed(self):
+        return self.status == "closed"
+
+    @property
+    def is_active(self):
+        return self.status != "closed"
+
+    def save(self, *args, **kwargs):
+        if not self.ticket_no:
+            self.ticket_no = self._generate_ticket_no()
+        if self.status == "closed":
+            if not self.closed_at:
+                self.closed_at = timezone.now()
+            if not self.closed_by:
+                self.closed_by = "admin"      # closed from the staff side
+        else:
+            self.closed_at = None
+            self.closed_by = ""
+        super().save(*args, **kwargs)
+
+    def _generate_ticket_no(self):
+        import random
+        year = timezone.localdate().year
+        while True:
+            no = f"TK-{year}-{random.randint(10000, 99999)}"
+            if not Ticket.objects.filter(ticket_no=no).exists():
+                return no
+
+
+class TicketReply(models.Model):
+    SENDER_CHOICES = [
+        ("user", "User"),
+        ("admin", "Admin"),
+        ("bot", "Chatbot"),          # NEW: bot lines saved with a live-agent transcript
+    ]
+
+    ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name="replies")
+    sender_type = models.CharField(max_length=5, choices=SENDER_CHOICES, default="user")
+    registration = models.ForeignKey(
+        "Registration", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="ticket_replies",
+    )
+    admin = models.ForeignKey(
+        "AdminCredential", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="ticket_replies",
+    )
+    message = models.TextField()
+    is_internal = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]      # id breaks ties for bulk-saved transcripts
+        verbose_name = "Ticket reply"
+        verbose_name_plural = "Ticket replies"
+
+    def __str__(self):
+        return f"{self.ticket.ticket_no} · {self.sender_type} · {self.created_at:%Y-%m-%d %H:%M}"
+
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+        super().save(*args, **kwargs)
+        if not is_new:
+            return
+
+        t = self.ticket
+        now = timezone.now()
+        fields = ["updated_at"]
+
+        if self.sender_type == "admin" and not self.is_internal:
+            if t.status != "closed":
+                t.status = "answered"
+            t.user_unread = True
+            t.admin_unread = False
+            t.last_reply_at = now
+            t.last_activity_at = now
+            fields += ["status", "user_unread", "admin_unread",
+                       "last_reply_at", "last_activity_at"]
+        elif self.sender_type == "user":
+            if t.status == "answered":
+                t.status = "open"
+            t.admin_unread = True
+            t.last_reply_at = now
+            t.last_activity_at = now
+            fields += ["status", "admin_unread", "last_reply_at", "last_activity_at"]
+
+        t.save(update_fields=fields)

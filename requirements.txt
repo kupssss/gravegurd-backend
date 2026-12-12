@@ -7,6 +7,7 @@ django-heroku==0.3.1
 gunicorn==27.0.1
 pillow==13.0.0
 psycopg2==2.9.13
+python-decouple==3.8
 reportlab==5.1.0
 sqlparse==0.6.1
 tzdata==2026.6

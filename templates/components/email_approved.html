@@ -1,0 +1,95 @@
+{% extends "components/email_base.html" %}
+
+{% block title %}Your GraveGuard account is approved{% endblock %}
+
+{% block accent_color %}#2e6b4a{% endblock %}
+{% block hero_bg %}#f0f8f2{% endblock %}
+{% block hero_eyebrow_color %}#2e6b4a{% endblock %}
+{% block hero_eyebrow %}REGISTRATION APPROVED{% endblock %}
+
+{% block hero_title %}
+Welcome, {{ first_name|default:"friend" }}.
+{% endblock %}
+
+{% block hero_subtitle %}
+Your account at Manila South Cemetery is ready to use.
+{% endblock %}
+
+{% block body %}
+<p style="margin:0 0 18px;font-size:16px;line-height:1.7;color:#1f2328;">
+Dear <strong>{{ first_name|default:"friend" }}</strong>,
+</p>
+
+<p style="margin:0 0 20px;font-size:16px;line-height:1.7;color:#1f2328;">
+Thank you for your patience. The records office has reviewed your
+{% if purpose_label %}<strong>{{ purpose_label|lower }}</strong> registration{% else %}registration{% endif %}
+and <strong style="color:#2e6b4a;">approved</strong> it.
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f0f8f2" style="background-color:#f0f8f2;border-left:5px solid #2e6b4a;border-radius:6px;margin:28px 0;">
+<tr>
+<td style="padding:22px 26px;">
+<div style="font-size:10px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:#3a4048;margin-bottom:8px;">
+YOUR REFERENCE NUMBER
+</div>
+<div style="font-family:'Courier New',monospace;font-size:26px;font-weight:700;color:#1a2742;letter-spacing:2px;">
+{{ reference_no }}
+</div>
+<div style="font-size:12px;color:#5a6169;font-style:italic;margin-top:6px;">
+Keep this for your records. You may need it when you contact us.
+</div>
+</td>
+</tr>
+</table>
+
+<p style="margin:0 0 14px;font-size:16px;line-height:1.7;color:#1f2328;font-weight:700;">
+What you can do now
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
+<tr>
+<td style="padding:8px 0;font-size:15px;line-height:1.6;color:#1f2328;">
+<span style="display:inline-block;width:10px;height:10px;background-color:#2e6b4a;border-radius:50%;margin-right:14px;vertical-align:middle;"></span>
+<strong>Sign in</strong> to the GraveGuard app with your email and password.
+</td>
+</tr>
+{% if purpose == "reserve" %}
+<tr>
+<td style="padding:8px 0;font-size:15px;line-height:1.6;color:#1f2328;">
+<span style="display:inline-block;width:10px;height:10px;background-color:#2e6b4a;border-radius:50%;margin-right:14px;vertical-align:middle;"></span>
+<strong>Track your plot reservation</strong> and get updates from our staff.
+</td>
+</tr>
+{% elif purpose == "manage" %}
+<tr>
+<td style="padding:8px 0;font-size:15px;line-height:1.6;color:#1f2328;">
+<span style="display:inline-block;width:10px;height:10px;background-color:#2e6b4a;border-radius:50%;margin-right:14px;vertical-align:middle;"></span>
+<strong>Manage your family grave</strong>: renew leases, view payments, update the record.
+</td>
+</tr>
+{% else %}
+<tr>
+<td style="padding:8px 0;font-size:15px;line-height:1.6;color:#1f2328;">
+<span style="display:inline-block;width:10px;height:10px;background-color:#2e6b4a;border-radius:50%;margin-right:14px;vertical-align:middle;"></span>
+<strong>Search records</strong> and find plot locations with the app.
+</td>
+</tr>
+{% endif %}
+<tr>
+<td style="padding:8px 0;font-size:15px;line-height:1.6;color:#1f2328;">
+<span style="display:inline-block;width:10px;height:10px;background-color:#2e6b4a;border-radius:50%;margin-right:14px;vertical-align:middle;"></span>
+Visit the cemetery with confidence, knowing the exact plot is waiting.
+</td>
+</tr>
+</table>
+
+<p style="margin:0 0 8px;font-size:16px;line-height:1.7;color:#1f2328;">
+Welcome to the Manila South Cemetery records office. We are glad you are here.
+</p>
+
+<p style="margin:28px 0 0;font-size:16px;line-height:1.7;color:#1f2328;">
+Sincerely,<br>
+<strong>The Records Office</strong><br>
+<span style="color:#5a6169;">Manila South Cemetery</span>
+</p>
+{% endblock %}

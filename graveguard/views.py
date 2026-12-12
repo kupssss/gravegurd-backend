@@ -7,6 +7,11 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote
+from django.contrib import messages
+from django.shortcuts import redirect
+from django.core.exceptions import ValidationError
+
+from functools import wraps
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -32,13 +37,24 @@ from reportlab.platypus import (
 from .models import (
     AdminCredential,
     AdminLog,
+    AuthToken,         
     LeaseOutcome,
     MemorialRecord,
     Payment,
     PlotInspection,
-    Registration,         
+    Registration,
+    Ticket,             
+    TicketReply,       
     parse_human_date,
     term_number_from_death_text,
+    GENDER_OR_NONE,
+    CIVIL_STATUS_CHOICES,
+    ID_TYPE_CHOICES,
+    RELATION_CHOICES,
+    PROOF_DOC_CHOICES,
+    RESERVE_FOR_CHOICES,
+    PAYMENT_METHOD_CHOICES,
+    CLUSTER_PREF_CHOICES,
 )
 
 from .analytics_engine import (
@@ -83,6 +99,23 @@ def about_us(request):
 
 def download(request):
     return render(request, "pages/download.html")
+
+
+
+import os
+from django.conf import settings
+from django.http import FileResponse, Http404
+
+def download_apk(request):
+    apk_path = os.path.join(settings.BASE_DIR, 'downloads', 'graveguard.apk')
+    if not os.path.exists(apk_path):
+        raise Http404("APK not found. Please contact the developers.")
+    return FileResponse(
+        open(apk_path, 'rb'),
+        as_attachment=True,
+        filename='graveguard.apk',
+        content_type='application/vnd.android.package-archive'
+    )
 
 
 def download_apk(request):
@@ -2775,6 +2808,549 @@ def admin_grave_delete(request, record_id):
     record.delete()
     return redirect("admin-graves")
 
+from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
+from django.conf import settings
+from django.utils.html import strip_tags
+
+
+def _email_theme(kind):
+    """Colors + strings for each email type. Computed in Python so the
+    template has no {% block %} tags inside bgcolor/style attributes."""
+    themes = {
+        "approved": {
+            "accent_color": "#2e6b4a",
+            "hero_bg": "#e6f2e9",
+            "hero_eyebrow_color": "#2e6b4a",
+            "hero_eyebrow": "REGISTRATION APPROVED",
+        },
+        "rejected": {
+            "accent_color": "#b83a2e",
+            "hero_bg": "#faebe8",
+            "hero_eyebrow_color": "#b83a2e",
+            "hero_eyebrow": "REGISTRATION UPDATE",
+        },
+        "cancelled": {
+            "accent_color": "#6b6f76",
+            "hero_bg": "#efeeea",
+            "hero_eyebrow_color": "#5a6169",
+            "hero_eyebrow": "ACCOUNT CANCELLED",
+        },
+    }
+    return themes.get(kind, themes["approved"])
+
+
+def _send_registration_email(reg, template_name, subject):
+    """Render and send a registration status email. Fails silently."""
+    try:
+        kind = template_name.replace("email_", "").replace(".html", "")
+
+        context = {
+            "first_name": reg.first_name,
+            "reference_no": reg.reference_no,
+            "purpose": reg.purpose,
+            "purpose_label": reg.get_purpose_display(),
+            "review_note": reg.review_note,
+            "site_url": getattr(settings, "SITE_URL", "http://127.0.0.1:8000"),
+        }
+        context.update(_email_theme(kind))   # ← THIS LINE WAS MISSING
+
+        html_body = render_to_string(f"components/{template_name}", context)
+        text_body = strip_tags(html_body)
+        msg = EmailMultiAlternatives(
+            subject=subject,
+            body=text_body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[reg.email],
+        )
+        msg.attach_alternative(html_body, "text/html")
+        msg.send(fail_silently=False)
+        return True
+    except Exception as exc:
+        print(f"[email] Failed to send {template_name} to {reg.email}: {exc}")
+        return False
+
+@never_cache
+def admin_users(request):
+    admin, denied = _authenticate(request)
+    if denied:
+        return denied
+
+    from .models import (
+        GENDER_OR_NONE,
+        CIVIL_STATUS_CHOICES,
+        ID_TYPE_CHOICES,
+        RELATION_CHOICES,
+        PROOF_DOC_CHOICES,
+        RESERVE_FOR_CHOICES,
+        PAYMENT_METHOD_CHOICES,
+        CLUSTER_PREF_CHOICES,
+    )
+    from django.contrib import messages
+    from django.core.exceptions import ValidationError
+    from django.core.paginator import Paginator
+    from django.shortcuts import redirect
+
+    q = (request.GET.get("q") or "").strip()
+    status_filter = request.GET.get("status") or ""
+    purpose_filter = request.GET.get("purpose") or ""
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+        reg_id = request.POST.get("registration_id")
+        reg = Registration.objects.filter(pk=reg_id).first() if reg_id else None
+
+        if action in ("approve", "reject", "cancel") and reg:
+            note = (request.POST.get("review_note") or "").strip()
+
+            if action == "approve":
+                reg.status = "approved"
+                reg.review_note = note or "Approved."
+            elif action == "reject":
+                reg.status = "rejected"
+                reg.review_note = note or "Rejected."
+            else:
+                reg.status = "cancelled"
+                reg.review_note = note or "Cancelled by records office."
+
+            reg.reviewed_at = timezone.now()
+            reg.reviewed_by = admin
+            reg.save()
+
+            AdminLog.objects.create(
+                action="record_updated",
+                actor_username=admin.username if admin else "",
+                actor_name=admin.full_name if admin else "",
+                target_username=reg.reference_no,
+                note=f"Registration {reg.status}: {reg.full_name}",
+            )
+
+            if action == "approve":
+                _send_registration_email(
+                    reg,
+                    "email_approved.html",
+                    "Your GraveGuard account is approved",
+                )
+            elif action == "reject":
+                _send_registration_email(
+                    reg,
+                    "email_rejected.html",
+                    "Update on your GraveGuard registration",
+                )
+            elif action == "cancel":
+                _send_registration_email(
+                    reg,
+                    "email_cancelled.html",
+                    "Your GraveGuard account has been cancelled",
+                )
+
+            messages.success(request, f"{reg.full_name} — {reg.get_status_display()}.")
+            return redirect("admin-users")
+
+        if action == "create":
+            password = (request.POST.get("password") or "").strip()
+            purpose = (request.POST.get("purpose") or "").strip()
+
+            if len(password) < 8:
+                messages.error(request, "Password must be at least 8 characters.")
+                return redirect("admin-users")
+            if purpose not in ("visitor", "reserve", "manage"):
+                messages.error(request, "Please choose a valid purpose.")
+                return redirect("admin-users")
+
+            birth_date_raw = (request.POST.get("birth_date") or "").strip()
+            birth_date = None
+            if birth_date_raw:
+                try:
+                    from datetime import date as _date
+                    birth_date = _date.fromisoformat(birth_date_raw)
+                except ValueError:
+                    birth_date = None
+
+            reg = Registration(
+                purpose=purpose,
+                status="approved",
+                first_name=(request.POST.get("first_name") or "").strip(),
+                middle_name=(request.POST.get("middle_name") or "").strip(),
+                last_name=(request.POST.get("last_name") or "").strip(),
+                suffix=(request.POST.get("suffix") or "").strip(),
+                birth_date=birth_date,
+                sex=(request.POST.get("sex") or "").strip(),
+                civil_status=(request.POST.get("civil_status") or "").strip(),
+                nationality=(request.POST.get("nationality") or "").strip(),
+                mobile=(request.POST.get("mobile") or "").strip(),
+                email=(request.POST.get("email") or "").strip(),
+                street=(request.POST.get("street") or "").strip(),
+                barangay=(request.POST.get("barangay") or "").strip(),
+                city=(request.POST.get("city") or "").strip(),
+                province=(request.POST.get("province") or "").strip(),
+                zip_code=(request.POST.get("zip_code") or "").strip(),
+                id_type=(request.POST.get("id_type") or "").strip(),
+                id_number=(request.POST.get("id_number") or "").strip(),
+                reserve_for=(request.POST.get("reserve_for") or "").strip(),
+                relationship=(request.POST.get("relationship") or "").strip(),
+                preferred_cluster=(request.POST.get("preferred_cluster") or "").strip(),
+                num_plots=int(request.POST.get("num_plots") or 1),
+                payment_method=(request.POST.get("payment_method") or "").strip(),
+                reservation_notes=(request.POST.get("reservation_notes") or "").strip(),
+                proof_doc_type=(request.POST.get("proof_doc_type") or "").strip(),
+                proof_name_on_doc=(request.POST.get("proof_name_on_doc") or "").strip(),
+                agreed_terms=True,
+                agreed_privacy=True,
+                reviewed_at=timezone.now(),
+                reviewed_by=admin,
+                review_note="Created manually by records office.",
+            )
+
+            deceased_id = request.POST.get("deceased_id")
+            if deceased_id:
+                reg.deceased = MemorialRecord.objects.filter(pk=deceased_id).first()
+
+            grave_id = request.POST.get("grave_id")
+            if grave_id:
+                reg.grave = MemorialRecord.objects.filter(pk=grave_id).first()
+
+            if request.FILES.get("id_front_image"):
+                reg.id_front_image = request.FILES["id_front_image"]
+            if request.FILES.get("selfie_image"):
+                reg.selfie_image = request.FILES["selfie_image"]
+            if request.FILES.get("proof_document"):
+                reg.proof_document = request.FILES["proof_document"]
+
+            reg.set_password(password)
+
+            try:
+                reg.full_clean()
+                reg.save()
+                messages.success(request, f"User {reg.full_name} created ({reg.reference_no}).")
+            except ValidationError:
+                messages.error(request, "Could not create user. Please check the fields (email must be unique).")
+
+            return redirect("admin-users")
+
+    pending_qs = Registration.objects.filter(status="pending").order_by("-created_at")
+    qs = Registration.objects.exclude(status="pending").order_by("-created_at")
+
+    if q:
+        qs = qs.filter(
+            Q(first_name__icontains=q)
+            | Q(last_name__icontains=q)
+            | Q(email__icontains=q)
+            | Q(reference_no__icontains=q)
+            | Q(mobile__icontains=q)
+        )
+    if status_filter in ("approved", "rejected", "cancelled"):
+        qs = qs.filter(status=status_filter)
+    if purpose_filter in ("visitor", "reserve", "manage"):
+        qs = qs.filter(purpose=purpose_filter)
+
+    total = Registration.objects.count()
+    pending = pending_qs.count()
+    approved = Registration.objects.filter(status="approved").count()
+    rejected = Registration.objects.filter(status="rejected").count()
+    cancelled = Registration.objects.filter(status="cancelled").count()
+
+    def _serialize(reg):
+        decease = None
+        if reg.deceased_id:
+            d = reg.deceased
+            decease = {
+                "id": d.pk,
+                "plot_key": d.plot_key,
+                "name": d.name,
+                "birth_date": d.birth_date,
+                "death_date": d.death_date,
+                "quote": d.quote,
+                "cluster": d.cluster,
+                "column_no": d.column_no,
+                "row_no": d.row_no,
+                "photo": d.photo_display,
+                "lease_status": d.lease_status,
+                "lease_status_label": d.lease_status_label,
+            }
+
+        grave = None
+        if reg.grave_id:
+            g = reg.grave
+            grave = {
+                "id": g.pk,
+                "plot_key": g.plot_key,
+                "name": g.name,
+                "birth_date": g.birth_date,
+                "death_date": g.death_date,
+                "quote": g.quote,
+                "cluster": g.cluster,
+                "column_no": g.column_no,
+                "row_no": g.row_no,
+                "photo": g.photo_display,
+                "lease_status": g.lease_status,
+                "lease_status_label": g.lease_status_label,
+                "lease_term_label": g.lease_term_label,
+                "lease_end_date": g.lease_end_date.isoformat() if g.lease_end_date else None,
+                "time_left_label": g.time_left_label,
+                "payment_status_label": g.payment_status_label,
+            }
+
+        return {
+            "id": reg.pk,
+            "reference_no": reg.reference_no,
+            "full_name": reg.full_name,
+            "initials": (
+                (reg.first_name[:1] + reg.last_name[:1]).upper()
+                if reg.first_name and reg.last_name else "GU"
+            ),
+            "purpose": reg.get_purpose_display(),
+            "purpose_key": reg.purpose,
+            "status": reg.status,
+            "status_label": reg.get_status_display(),
+            "first_name": reg.first_name,
+            "middle_name": reg.middle_name,
+            "last_name": reg.last_name,
+            "suffix": reg.suffix,
+            "birth_date": reg.birth_date.isoformat() if reg.birth_date else "",
+            "sex": reg.get_sex_display() if reg.sex else "",
+            "civil_status": reg.get_civil_status_display() if reg.civil_status else "",
+            "nationality": reg.nationality,
+            "mobile": reg.mobile,
+            "email": reg.email,
+            "street": reg.street,
+            "barangay": reg.barangay,
+            "city": reg.city,
+            "province": reg.province,
+            "zip_code": reg.zip_code,
+            "id_type": reg.get_id_type_display() if reg.id_type else "",
+            "id_number": reg.id_number,
+            "id_front_image": reg.id_front_image.url if reg.id_front_image else "",
+            "selfie_image": reg.selfie_image.url if reg.selfie_image else "",
+            "created_at": reg.created_at.strftime("%b %d, %Y · %H:%M"),
+            "created_at_short": reg.created_at.strftime("%b %d, %Y"),
+            "reviewed_at": reg.reviewed_at.strftime("%b %d, %Y · %H:%M") if reg.reviewed_at else "",
+            "reviewed_by": reg.reviewed_by.full_name if reg.reviewed_by else "",
+            "review_note": reg.review_note,
+            "requires_kyc": reg.requires_kyc,
+            "reserve_for": reg.get_reserve_for_display() if reg.reserve_for else "",
+            "preferred_cluster": reg.preferred_cluster,
+            "num_plots": reg.num_plots,
+            "payment_method": reg.get_payment_method_display() if reg.payment_method else "",
+            "reservation_notes": reg.reservation_notes,
+            "relationship": reg.get_relationship_display() if reg.relationship else "",
+            "proof_doc_type": reg.get_proof_doc_type_display() if reg.proof_doc_type else "",
+            "proof_name_on_doc": reg.proof_name_on_doc,
+            "proof_document": reg.proof_document.url if reg.proof_document else "",
+            "deceased": decease,
+            "grave": grave,
+        }
+
+    pending_users = [_serialize(r) for r in pending_qs]
+
+    paginator = Paginator(qs, 25)
+    page_obj = paginator.get_page(request.GET.get("page") or 1)
+    other_users = [_serialize(r) for r in page_obj.object_list]
+
+    return render(request, "pages/admin-users.html", {
+        "admin": admin,
+        "pending_users": pending_users,
+        "other_users": other_users,
+        "page_obj": page_obj,
+        "total": total,
+        "pending": pending,
+        "approved": approved,
+        "rejected": rejected,
+        "cancelled": cancelled,
+        "q": q,
+        "status_filter": status_filter,
+        "purpose_filter": purpose_filter,
+        "users_detail_json": {u["id"]: u for u in (pending_users + other_users)},
+        "sex_choices": GENDER_OR_NONE,
+        "civil_choices": CIVIL_STATUS_CHOICES,
+        "id_type_choices": ID_TYPE_CHOICES,
+        "relation_choices": RELATION_CHOICES,
+        "proof_doc_choices": PROOF_DOC_CHOICES,
+        "reserve_for_choices": RESERVE_FOR_CHOICES,
+        "payment_method_choices": PAYMENT_METHOD_CHOICES,
+        "cluster_pref_choices": CLUSTER_PREF_CHOICES,
+    })
+
+
+
+@never_cache
+def admin_messages(request):
+    admin, denied = _authenticate(request)
+    if denied:
+        return denied
+
+    from django.db.models import Q
+    from django.core.paginator import Paginator
+
+    q = (request.GET.get("q") or "").strip()
+    status_filter = request.GET.get("status") or ""
+
+    # ---- Unread tickets (always on top) ----
+    unread_qs = (
+        Ticket.objects
+        .filter(admin_unread=True)
+        .select_related("registration", "assigned_to")
+        .order_by("-last_activity_at")
+    )
+
+    # ---- Everything else (respects filters) ----
+    qs = (
+        Ticket.objects
+        .filter(admin_unread=False)
+        .select_related("registration", "assigned_to")
+        .order_by("-last_activity_at")
+    )
+
+    if status_filter in ("open", "in_progress", "answered", "closed"):
+        qs = qs.filter(status=status_filter)
+
+    if q:
+        qs = qs.filter(
+            Q(ticket_no__icontains=q)
+            | Q(subject__icontains=q)
+            | Q(sender_name__icontains=q)
+            | Q(sender_email__icontains=q)
+        )
+
+    total = Ticket.objects.count()
+    open_count = Ticket.objects.filter(status="open").count()
+    in_progress = Ticket.objects.filter(status="in_progress").count()
+    answered = Ticket.objects.filter(status="answered").count()
+    closed_count = Ticket.objects.filter(status="closed").count()
+    unread_count = unread_qs.count()
+
+    def _serialize(t):
+        last = t.replies.filter(is_internal=False).order_by("-created_at").first()
+        snippet_src = last.message if last else t.message
+        snippet = (snippet_src[:120] + "…") if len(snippet_src) > 120 else snippet_src
+        return {
+            "obj": t,
+            "last_snippet": snippet,
+            "last_sender": last.sender_type if last else "user",
+            "last_when": last.created_at if last else t.created_at,
+            "reply_count": t.replies.filter(is_internal=False).count(),
+            "preview_name": t.registration.full_name if t.registration_id else t.sender_name,
+            "preview_initials": (
+                (t.registration.first_name[:1] + t.registration.last_name[:1]).upper()
+                if t.registration_id and t.registration.first_name and t.registration.last_name
+                else (t.sender_name[:2].upper() if t.sender_name else "GU")
+            ),
+        }
+
+    unread_tickets = [_serialize(t) for t in unread_qs]
+
+    paginator = Paginator(qs, 25)
+    page_obj = paginator.get_page(request.GET.get("page") or 1)
+    other_tickets = [_serialize(t) for t in page_obj.object_list]
+
+    return render(request, "pages/admin-messages.html", {
+        "admin": admin,
+        "unread_tickets": unread_tickets,
+        "other_tickets": other_tickets,
+        "page_obj": page_obj,
+        "total": total,
+        "open_count": open_count,
+        "in_progress": in_progress,
+        "answered": answered,
+        "closed_count": closed_count,
+        "unread_count": unread_count,
+        "status_filter": status_filter,
+        "q": q,
+    })
+
+
+@never_cache
+def admin_message_thread(request, ticket_no):
+    admin, denied = _authenticate(request)
+    if denied:
+        return denied
+
+    from django.contrib import messages
+    from django.shortcuts import redirect
+
+    ticket = Ticket.objects.filter(ticket_no=ticket_no).first()
+    if not ticket:
+        messages.error(request, "Ticket not found.")
+        return redirect("admin-messages")
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+        body = (request.POST.get("message") or "").strip()
+        internal = bool(request.POST.get("is_internal"))
+
+        if action == "reply" and body:
+            TicketReply.objects.create(
+                ticket=ticket,
+                sender_type="admin",
+                admin=admin,
+                message=body,
+                is_internal=internal,
+            )
+            if not internal and ticket.status != "closed":
+                ticket.status = "answered"
+                ticket.save(update_fields=["status", "updated_at"])
+            messages.success(request, "Reply sent." if not internal else "Internal note saved.")
+            return redirect("admin-message-thread", ticket_no=ticket.ticket_no)
+
+        if action == "close":
+            ticket.status = "closed"
+            ticket.closed_at = timezone.now()
+            ticket.closed_by = "admin"
+            ticket.save(update_fields=["status", "closed_at", "closed_by", "updated_at"])
+            AdminLog.objects.create(
+                action="record_updated",
+                actor_username=admin.username if admin else "",
+                actor_name=admin.full_name if admin else "",
+                target_username=ticket.ticket_no,
+                note=f"Ticket closed: {ticket.subject}",
+            )
+            messages.success(request, f"Ticket {ticket.ticket_no} closed.")
+            return redirect("admin-message-thread", ticket_no=ticket.ticket_no)
+
+        if action == "reopen":
+            ticket.status = "open"
+            ticket.closed_at = None
+            ticket.closed_by = ""
+            ticket.save(update_fields=["status", "closed_at", "closed_by", "updated_at"])
+            messages.success(request, f"Ticket {ticket.ticket_no} reopened.")
+            return redirect("admin-message-thread", ticket_no=ticket.ticket_no)
+
+        if action == "mark_in_progress":
+            ticket.status = "in_progress"
+            ticket.save(update_fields=["status", "updated_at"])
+            messages.success(request, "Marked in progress.")
+            return redirect("admin-message-thread", ticket_no=ticket.ticket_no)
+
+        if action == "assign_me":
+            ticket.assigned_to = admin
+            ticket.save(update_fields=["assigned_to", "updated_at"])
+            messages.success(request, "Assigned to you.")
+            return redirect("admin-message-thread", ticket_no=ticket.ticket_no)
+
+    # Opening the thread clears the admin unread flag
+    if ticket.admin_unread:
+        ticket.admin_unread = False
+        ticket.save(update_fields=["admin_unread", "updated_at"])
+
+    replies = ticket.replies.select_related("admin", "registration").order_by("created_at", "id")
+
+    return render(request, "pages/admin-message-thread.html", {
+        "admin": admin,
+        "ticket": ticket,
+        "replies": replies,
+        "sender_name": ticket.registration.full_name if ticket.registration_id else ticket.sender_name,
+        "sender_email": ticket.sender_email,
+    })
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -2975,6 +3551,17 @@ def submit_registration(request):
             status=400,
         )
 
+    # ---- Auto-approval email for visitors ----
+    if reg.status == "approved":
+        try:
+            _send_registration_email(
+                reg,
+                "email_approved.html",
+                "Your GraveGuard account is approved",
+            )
+        except Exception as exc:
+            print(f"[email] auto-approve failed for {reg.email}: {exc}")
+
     return JsonResponse({
         "ok": True,
         "reference_no": reg.reference_no,
@@ -3083,6 +3670,7 @@ def login_user(request):
     """
     POST /api/login/
     Body (JSON or form): email, password
+    Returns a token on success. Send it as: Authorization: Bearer <token>
     """
     if request.content_type and request.content_type.startswith("multipart/"):
         data = request.POST
@@ -3090,6 +3678,8 @@ def login_user(request):
         try:
             data = json.loads(request.body.decode("utf-8"))
         except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({"error": "Invalid request body."}, status=400)
+        if not isinstance(data, dict):
             return JsonResponse({"error": "Invalid request body."}, status=400)
 
     email = (data.get("email") or "").strip().lower()
@@ -3144,7 +3734,14 @@ def login_user(request):
         }, status=403)
 
     if reg.status == "approved":
-        return JsonResponse({"ok": True, "user": _user_payload(reg)})
+        token = AuthToken.issue(
+            reg, device=request.META.get("HTTP_USER_AGENT", ""),
+        )
+        return JsonResponse({
+            "ok": True,
+            "token": token.key,
+            "user": _user_payload(reg),
+        })
 
     return JsonResponse({
         "ok": False,
@@ -3152,3 +3749,364 @@ def login_user(request):
         "error": "We couldn't sign you in. Please contact support.",
     }, status=400)
 
+
+# ------------------------------------------------------------
+# Helpers
+# ------------------------------------------------------------
+
+def _bearer(request):
+    header = request.META.get("HTTP_AUTHORIZATION", "")
+    if header.lower().startswith("bearer "):
+        return header[7:].strip()
+    return None
+
+
+def _json_body(request):
+    """Parsed JSON body as a dict, or None if it is invalid."""
+    if not request.body:
+        return {}
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def token_required(view):
+    """Requires `Authorization: Bearer <token>` from a logged-in, approved user."""
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        key = _bearer(request)
+        tok = (
+            AuthToken.objects.select_related("registration")
+            .filter(key=key).first() if key else None
+        )
+        if tok is None or tok.registration.status != "approved":
+            return JsonResponse({
+                "ok": False,
+                "code": "unauthorized",
+                "error": "Your session has expired. Please log in again.",
+            }, status=401)
+
+        AuthToken.objects.filter(pk=tok.pk).update(last_used_at=timezone.now())
+        request.auth_token = tok
+        request.registration = tok.registration
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
+import re
+from django.db import transaction
+
+
+def _ticket_summary(t):
+    return {
+        "ticket_no": t.ticket_no,
+        "topic": t.topic,
+        "topic_label": t.get_topic_display(),
+        "subject": t.subject,
+        "status": t.status,
+        "status_label": t.get_status_display(),
+        "source": t.source,
+        "closed_by": t.closed_by or None,
+        "plot_key": t.memorial.plot_key if t.memorial else None,
+        "unread": t.user_unread,
+        "created_at": t.created_at.isoformat(),
+        "last_reply_at": t.last_reply_at.isoformat() if t.last_reply_at else None,
+        "last_activity_at": t.last_activity_at.isoformat(),
+    }
+
+
+_SENDER_NAMES = {"bot": "GraveGuard Assistant", "admin": "GraveGuard Staff"}
+
+
+def _reply_payload(r, user_name):
+    return {
+        "id": r.pk,
+        "sender_type": r.sender_type,
+        "sender_name": user_name if r.sender_type == "user"
+                       else _SENDER_NAMES.get(r.sender_type, "GraveGuard Staff"),
+        "message": r.message,
+        "created_at": r.created_at.isoformat(),
+    }
+
+
+_LIVE_TRIGGER = re.compile(r"^\s*live[\s\-_]*agent\W*$", re.I)
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+@token_required
+def live_agent_request(request):
+    """
+    POST /api/tickets/live-agent/
+    JSON: {"transcript": [{"from": "user"|"bot", "text": "..."}, ...]}
+
+    Saves the whole chatbot conversation (user messages AND bot replies) so
+    staff can read the problem from the start. If the user already has an open
+    live-agent ticket the new lines are added to it instead of making another.
+    """
+    reg = request.registration
+    data = _json_body(request)
+    raw = (data or {}).get("transcript")
+    if not isinstance(raw, list):
+        return JsonResponse({"ok": False, "error": "Nothing to save."}, status=400)
+
+    lines = []
+    for item in raw[-200:]:
+        if not isinstance(item, dict):
+            continue
+        who = "bot" if item.get("from") == "bot" else "user"
+        text = str(item.get("text") or "").strip()[:3000]
+        if text:
+            lines.append((who, text))
+    if not lines:
+        return JsonResponse({"ok": False, "error": "Nothing to save."}, status=400)
+
+    now = timezone.now()
+    with transaction.atomic():
+        ticket = (
+            Ticket.objects.select_for_update()
+            .filter(registration=reg, topic="live_agent")
+            .exclude(status="closed")
+            .first()
+        )
+        created = ticket is None
+
+        if created:
+            first_q = next(
+                (t for w, t in lines if w == "user" and not _LIVE_TRIGGER.match(t)), "",
+            )
+            first_q = " ".join(first_q.split())
+            subject = f"Live agent: {first_q}"[:150] if first_q else "Live agent request"
+            ticket = Ticket.objects.create(
+                topic="live_agent",
+                subject=subject,
+                message="Chat handed over to staff from the chatbot. "
+                        "The full conversation is below.",
+                registration=reg,
+                sender_name=reg.full_name,
+                sender_email=reg.email,
+                sender_phone=(reg.mobile or "").strip()[:20],
+                source="chatbot",
+                last_reply_at=now,
+                last_activity_at=now,
+            )
+        else:
+            ticket.admin_unread = True
+            ticket.last_reply_at = now
+            ticket.last_activity_at = now
+            if ticket.status == "answered":
+                ticket.status = "open"
+            ticket.save(update_fields=[
+                "admin_unread", "last_reply_at", "last_activity_at",
+                "status", "updated_at",
+            ])
+
+        # bulk_create skips TicketReply.save(), so the transcript does not
+        # flip the ticket's status/unread flags line by line.
+        TicketReply.objects.bulk_create([
+            TicketReply(
+                ticket=ticket,
+                sender_type=who,
+                registration=reg if who == "user" else None,
+                message=text,
+            )
+            for who, text in lines
+        ])
+
+    return JsonResponse({
+        "ok": True,
+        "ticket_no": ticket.ticket_no,
+        "created": created,
+        "message": (
+            f"Your conversation was saved as ticket {ticket.ticket_no}. "
+            "Our staff will reply in your Messages."
+        ),
+    })
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+@token_required
+def ticket_close(request, ticket_no):
+    """POST /api/tickets/<ticket_no>/close/  -> the user closes their own ticket."""
+    reg = request.registration
+    t = Ticket.objects.filter(ticket_no=ticket_no, registration=reg).first()
+    if t is None:
+        return JsonResponse({"ok": False, "error": "Ticket not found."}, status=404)
+
+    if not t.is_closed:
+        t.status = "closed"
+        t.closed_by = "user"
+        t.last_activity_at = timezone.now()
+        t.save()
+    return JsonResponse({"ok": True, "ticket_no": t.ticket_no, "status": t.status})
+
+
+# ------------------------------------------------------------
+# Logout
+# ------------------------------------------------------------
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def logout_user(request):
+    """
+    POST /api/logout/
+    Header: Authorization: Bearer <token>
+    Optional JSON body: {"all_devices": true}
+    Always answers ok, so logging out twice is harmless.
+    """
+    key = _bearer(request)
+    if key:
+        tok = AuthToken.objects.filter(key=key).first()
+        if tok:
+            body = _json_body(request) or {}
+            if body.get("all_devices") is True:
+                AuthToken.objects.filter(registration=tok.registration).delete()
+            else:
+                tok.delete()
+    return JsonResponse({"ok": True, "message": "You have been logged out."})
+
+
+# ------------------------------------------------------------
+# Tickets
+# ------------------------------------------------------------
+
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
+@token_required
+def tickets_collection(request):
+    """
+    GET  /api/tickets/   -> the user's tickets
+    POST /api/tickets/   -> open a new ticket
+        JSON: topic, subject (optional), message, plot_key (optional), phone (optional)
+    """
+    reg = request.registration
+
+    if request.method == "GET":
+        qs = Ticket.objects.filter(registration=reg).select_related("memorial")
+        return JsonResponse({
+            "count": qs.count(),
+            "unread": qs.filter(user_unread=True).count(),
+            "tickets": [_ticket_summary(t) for t in qs],
+        })
+
+    data = _json_body(request)
+    if data is None:
+        return JsonResponse({"ok": False, "error": "Invalid request body."}, status=400)
+
+    topic = (data.get("topic") or "other").strip()
+    if topic not in dict(Ticket.TOPIC_CHOICES):
+        return JsonResponse({"ok": False, "error": "Invalid topic."}, status=400)
+
+    if topic in Ticket.RESERVE_ONLY_TOPICS and reg.purpose != "reserve":
+        return JsonResponse({
+            "ok": False,
+            "code": "role_not_allowed",
+            "error": "Your account role doesn't have access to this feature.",
+        }, status=403)
+
+    memorial = None
+    plot_key = (data.get("plot_key") or "").strip().upper()
+    if plot_key:
+        memorial = MemorialRecord.objects.filter(plot_key=plot_key).first()
+
+    message = (data.get("message") or "").strip()
+    subject = (data.get("subject") or "").strip()
+
+    if not subject:
+        if memorial:
+            subject = f"Inquiry for plot {memorial.plot_key}"
+        else:
+            subject = dict(Ticket.TOPIC_CHOICES)[topic]
+    if not message:
+        if memorial:
+            message = "(No additional message)"
+        else:
+            return JsonResponse(
+                {"ok": False, "error": "Please write a message."}, status=400,
+            )
+
+    if len(subject) > 150 or len(message) > 3000:
+        return JsonResponse(
+            {"ok": False, "error": "Subject or message is too long."}, status=400,
+        )
+
+    ticket = Ticket.objects.create(
+        topic=topic,
+        subject=subject,
+        message=message,
+        registration=reg,
+        sender_name=reg.full_name,
+        sender_email=reg.email,
+        sender_phone=(data.get("phone") or reg.mobile or "").strip()[:20],
+        memorial=memorial,
+    )
+
+    return JsonResponse({
+        "ok": True,
+        "ticket_no": ticket.ticket_no,
+        "status": ticket.status,
+        "message": (
+            f"Your message was sent. Your ticket number is {ticket.ticket_no}. "
+            "We'll get back to you soon."
+        ),
+    })
+
+
+@never_cache
+@require_GET
+@token_required
+def ticket_detail(request, ticket_no):
+    """GET /api/tickets/<ticket_no>/  -> ticket + conversation"""
+    reg = request.registration
+    t = (
+        Ticket.objects.select_related("memorial")
+        .filter(ticket_no=ticket_no, registration=reg).first()
+    )
+    if t is None:
+        return JsonResponse({"ok": False, "error": "Ticket not found."}, status=404)
+
+    if t.user_unread:
+        Ticket.objects.filter(pk=t.pk).update(user_unread=False)
+
+    replies = t.replies.filter(is_internal=False)
+    payload = _ticket_summary(t)
+    payload.update({
+        "ok": True,
+        "unread": False,
+        "message": t.message,
+        "replies": [_reply_payload(r, reg.full_name) for r in replies],
+    })
+    return JsonResponse(payload)
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+@token_required
+def ticket_reply(request, ticket_no):
+    """POST /api/tickets/<ticket_no>/reply/   JSON: {"message": "..."}"""
+    reg = request.registration
+    t = Ticket.objects.filter(ticket_no=ticket_no, registration=reg).first()
+    if t is None:
+        return JsonResponse({"ok": False, "error": "Ticket not found."}, status=404)
+
+    if t.is_closed:
+        return JsonResponse({
+            "ok": False,
+            "code": "closed",
+            "error": "This ticket is closed. Please open a new one.",
+        }, status=409)
+
+    data = _json_body(request)
+    message = ((data or {}).get("message") or "").strip()
+    if not message:
+        return JsonResponse({"ok": False, "error": "Please write a message."}, status=400)
+    if len(message) > 3000:
+        return JsonResponse({"ok": False, "error": "Message is too long."}, status=400)
+
+    r = TicketReply.objects.create(
+        ticket=t, sender_type="user", registration=reg, message=message,
+    )
+    return JsonResponse({"ok": True, "reply": _reply_payload(r, reg.full_name)})

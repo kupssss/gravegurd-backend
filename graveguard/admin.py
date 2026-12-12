@@ -1,5 +1,8 @@
 from django.contrib import admin, messages
 from django.utils.html import format_html
+from django.db import models
+from django.utils import timezone
+from django import forms
 
 from .models import (
     AdminCredential,
@@ -9,6 +12,9 @@ from .models import (
     Payment,
     PlotInspection,
     Registration,
+    Ticket,             
+    TicketReply,
+    AuthToken,  
 )
 
 
@@ -318,3 +324,144 @@ class RegistrationAdmin(admin.ModelAdmin):
     def reject_selected(self, request, queryset):
         updated = queryset.update(status="rejected")
         self.message_user(request, f"{updated} rejected.", messages.WARNING)
+
+
+class TicketReplyInline(admin.StackedInline):
+    model = TicketReply
+    extra = 1
+    fields = ("sender_type", "admin", "created_at", "message", "is_internal")
+    readonly_fields = ("sender_type", "admin", "created_at")
+    ordering = ("created_at",)
+    verbose_name = "Reply"
+    verbose_name_plural = "Conversation (write your reply in the empty box at the bottom)"
+    formfield_overrides = {
+        models.TextField: {"widget": forms.Textarea(attrs={"rows": 5, "cols": 90})},
+    }
+
+    # Past messages are read-only; only the new empty form is writable
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Ticket)
+class TicketAdmin(admin.ModelAdmin):
+    list_display = (
+        "ticket_no", "subject", "topic", "status_badge", "priority",
+        "sender_name", "memorial", "assigned_to",
+        "needs_reply", "last_reply_at", "created_at",
+    )
+    list_filter = ("status", "topic", "priority", "admin_unread", "created_at")
+    search_fields = (
+        "ticket_no", "subject", "message",
+        "sender_name", "sender_email", "memorial__plot_key",
+    )
+    date_hierarchy = "created_at"
+    ordering = ("-created_at",)
+    list_per_page = 25
+    autocomplete_fields = ("memorial",)
+    inlines = [TicketReplyInline]
+    actions = ["mark_in_progress", "mark_closed"]
+
+    fieldsets = (
+        ("Ticket", {"fields": ("ticket_no", "topic", "subject", "message")}),
+        ("Sender", {"fields": (
+            "registration", "sender_name", "sender_email", "sender_phone",
+        )}),
+        ("Related plot", {"fields": ("memorial",)}),
+        ("Handling", {"fields": ("status", "priority", "assigned_to")}),
+        ("Tracking", {"classes": ("collapse",), "fields": (
+            "admin_unread", "user_unread",
+            "created_at", "updated_at", "last_reply_at", "closed_at",
+        )}),
+    )
+    readonly_fields = (
+        "ticket_no", "topic", "subject", "message", "registration",
+        "sender_name", "sender_email", "sender_phone",
+        "admin_unread", "user_unread",
+        "created_at", "updated_at", "last_reply_at", "closed_at",
+    )
+
+    @admin.display(description="Status", ordering="status")
+    def status_badge(self, obj):
+        colors = {
+            "open": "#b02a2a",
+            "in_progress": "#b58900",
+            "answered": "#2f6b2f",
+            "closed": "#666",
+        }
+        return format_html(
+            '<span style="background:{};color:#fff;padding:2px 8px;'
+            'border-radius:10px;font-size:11px;font-weight:600;">{}</span>',
+            colors.get(obj.status, "#666"),
+            obj.get_status_display(),
+        )
+
+    @admin.display(description="Needs reply", boolean=True, ordering="admin_unread")
+    def needs_reply(self, obj):
+        return bool(obj.admin_unread and obj.status != "closed")
+
+    def save_formset(self, request, form, formset, change):
+        if formset.model is not TicketReply:
+            return super().save_formset(request, form, formset, change)
+
+        ticket = form.instance
+        me = _current_admin(request)
+        new_replies = formset.save(commit=False)
+        public_reply = False
+
+        for obj in new_replies:
+            obj.ticket = ticket
+            obj.sender_type = "admin"
+            obj.admin = me
+            obj.save()
+            if not obj.is_internal:
+                public_reply = True
+
+        formset.save_m2m()
+
+        if new_replies:
+            fields = ["updated_at"]
+
+            if ticket.assigned_to_id is None and me is not None:
+                ticket.assigned_to = me
+                fields.append("assigned_to")
+
+            if public_reply:
+                ticket.admin_unread = False
+                ticket.user_unread = True
+                ticket.last_reply_at = timezone.now()
+                fields += ["admin_unread", "user_unread", "last_reply_at"]
+
+                if ticket.status in ("open", "in_progress"):
+                    ticket.status = "answered"
+                    fields.append("status")
+
+            ticket.save(update_fields=fields)
+
+    @admin.action(description="Mark selected as In progress")
+    def mark_in_progress(self, request, queryset):
+        n = queryset.exclude(status="closed").update(status="in_progress")
+        self.message_user(request, f"{n} marked in progress.", messages.SUCCESS)
+
+    @admin.action(description="Close selected tickets")
+    def mark_closed(self, request, queryset):
+        n = queryset.update(
+            status="closed",
+            closed_at=timezone.now(),
+            admin_unread=False,
+        )
+        self.message_user(request, f"{n} closed.", messages.WARNING)
+
+
+@admin.register(AuthToken)
+class AuthTokenAdmin(admin.ModelAdmin):
+    list_display = ("registration", "device", "created_at", "last_used_at")
+    search_fields = ("registration__email", "registration__reference_no")
+    readonly_fields = ("key", "registration", "device", "created_at", "last_used_at")
+    ordering = ("-created_at",)
+
+    def has_add_permission(self, request):
+        return False
