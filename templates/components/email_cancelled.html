@@ -1,0 +1,59 @@
+{% extends "components/email_base.html" %}
+
+{% block title %}Your GraveGuard account has been cancelled{% endblock %}
+
+{% block accent_color %}#6b6f76{% endblock %}
+{% block hero_bg %}#f2f0ea{% endblock %}
+{% block hero_eyebrow_color %}#5a6169{% endblock %}
+{% block hero_eyebrow %}ACCOUNT CANCELLED{% endblock %}
+
+{% block hero_title %}
+Your account has been closed.
+{% endblock %}
+
+{% block hero_subtitle %}
+We are sorry to see you go.
+{% endblock %}
+
+{% block body %}
+<p style="margin:0 0 18px;font-size:16px;line-height:1.7;color:#1f2328;">
+Dear <strong>{{ first_name|default:"friend" }}</strong>,
+</p>
+
+<p style="margin:0 0 20px;font-size:16px;line-height:1.7;color:#1f2328;">
+Your GraveGuard account for Manila South Cemetery has been <strong>cancelled</strong>.
+You will no longer be able to sign in with these credentials.
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f5f2ec" style="background-color:#f5f2ec;border-left:5px solid #6b6f76;border-radius:6px;margin:28px 0;">
+<tr>
+<td style="padding:22px 26px;">
+<div style="font-size:10px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:#3a4048;margin-bottom:8px;">
+REFERENCE NUMBER
+</div>
+<div style="font-family:'Courier New',monospace;font-size:22px;font-weight:700;color:#1a2742;letter-spacing:2px;">
+{{ reference_no }}
+</div>
+{% if review_note %}
+<div style="font-size:10px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:#3a4048;margin:18px 0 8px;">
+REASON
+</div>
+<div style="font-size:15px;color:#1f2328;line-height:1.6;padding:12px 16px;background-color:#ffffff;border-radius:4px;border:1px solid #e5e0d4;">
+{{ review_note }}
+</div>
+{% endif %}
+</td>
+</tr>
+</table>
+
+<p style="margin:0 0 20px;font-size:16px;line-height:1.7;color:#1f2328;">
+If you believe this was done in error, or if you would like to re-register,
+please visit the records office in person or reply to this email.
+</p>
+
+<p style="margin:28px 0 0;font-size:16px;line-height:1.7;color:#1f2328;">
+Sincerely,<br>
+<strong>The Records Office</strong><br>
+<span style="color:#5a6169;">Manila South Cemetery</span>
+</p>
+{% endblock %}

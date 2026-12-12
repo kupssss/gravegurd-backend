@@ -1,0 +1,306 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ ticket.ticket_no }} | GraveGuard — Manila South Cemetery</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="{% static 'images/logo.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/admin-messages.css' %}">
+</head>
+<body>
+
+<div class="app-shell">
+
+    <aside class="sidebar" id="sidebar">
+        <a href="{% url 'admin-homepage' %}" class="sidebar-brand">
+            <div class="brand-mark">
+                <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+            </div>
+            <div class="brand-text">
+                <span class="brand-title">Manila South</span>
+                <span class="brand-sub">CEMETERY</span>
+            </div>
+        </a>
+
+        <div class="sidebar-staff">
+            <div class="staff-avatar">
+                {% if admin %}{{ admin.first_name|slice:":1" }}{{ admin.last_name|slice:":1" }}{% else %}GU{% endif %}
+            </div>
+            <div class="staff-info">
+                <span class="staff-role">{% if admin %}{{ admin.get_role_display }}{% else %}Guest{% endif %}</span>
+                <span class="staff-name">{% if admin %}{{ admin.full_name }}{% else %}Not signed in{% endif %}</span>
+            </div>
+            <span class="staff-status" title="Signed in"></span>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="sidebar-nav-label">MAIN</div>
+            <a href="{% url 'admin-homepage' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 11l9-8 9 8M5 9v11h5v-7h4v7h5V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Overview</span>
+            </a>
+            <a href="{% url 'admin-analytics' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Analytics</span>
+            </a>
+            <a href="{% url 'admin-payments' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="6" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M3 10h18M7 15h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Payments</span>
+            </a>
+            <a href="{% url 'admin-vacancy' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 9l9-6 9 6v11a1 1 0 01-1 1H4a1 1 0 01-1-1V9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 21V12h6v9" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                </svg>
+                <span>Vacancy</span>
+            </a>
+
+            <div class="sidebar-nav-label">RECORDS</div>
+            <a href="{% url 'admin-users' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="9" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M2 21c0-4 3-6 7-6s7 2 7 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    <circle cx="18" cy="9" r="3" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M15 21c0-2.5 1.8-4 4-4s4 1.5 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Users</span>
+            </a>
+            <a href="{% url 'admin-graves' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Graves</span>
+            </a>
+            <a href="{% url 'admin-messages' %}" class="sidebar-link active">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Messages</span>
+            </a>
+
+            <div class="sidebar-nav-label">ADMINISTRATION</div>
+            <a href="{% url 'admin-admins' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M4 21c0-4 3.5-6 8-6s8 2 8 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Admins</span>
+            </a>
+            <a href="{% url 'admin-logs' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Logs</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-foot">
+            <a href="{% url 'home' %}" class="sidebar-back">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Public site
+            </a>
+            <a href="{% url 'admin-logout' %}" class="sidebar-signout">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Sign out
+            </a>
+        </div>
+    </aside>
+
+    <div class="main-area">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="topbar-left">
+                    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+                        <span></span><span></span><span></span>
+                    </button>
+                    <div class="topbar-path">
+                        <a href="{% url 'admin-messages' %}" class="path-muted">Messages</a>
+                        <span class="path-sep">/</span>
+                        <span class="path-current">{{ ticket.ticket_no }}</span>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <span class="topbar-date" id="topbarDate"></span>
+                    <span class="topbar-sep">|</span>
+                    <span class="topbar-time" id="topbarTime"></span>
+                </div>
+            </div>
+        </header>
+
+        <main class="page">
+
+            <div class="thread-head">
+                <a href="{% url 'admin-messages' %}" class="back-link">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                        <path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Back to inbox
+                </a>
+
+                <div class="thread-title-wrap">
+                    <div class="thread-avatar">{{ sender_name|slice:":2"|upper }}</div>
+                    <div class="thread-meta">
+                        <h1 class="thread-title">{{ ticket.subject }}</h1>
+                        <div class="thread-sub">
+                            <span class="thread-from">{{ sender_name }}</span>
+                            <span class="thread-dot">·</span>
+                            <span>{{ ticket.sender_email }}</span>
+                            <span class="thread-dot">·</span>
+                            <span class="thread-no">{{ ticket.ticket_no }}</span>
+                        </div>
+                    </div>
+                    <span class="thread-status thread-status-{{ ticket.status }}">{{ ticket.get_status_display }}</span>
+                </div>
+
+                <div class="thread-actions">
+                    <form method="post" class="inline-form">
+                        {% csrf_token %}
+                        {% if ticket.status == "open" %}
+                            <button type="submit" name="action" value="mark_in_progress" class="btn-ghost">Mark in progress</button>
+                        {% endif %}
+                        {% if not ticket.assigned_to %}
+                            <button type="submit" name="action" value="assign_me" class="btn-ghost">Assign to me</button>
+                        {% endif %}
+                        {% if ticket.status != "closed" %}
+                            <button type="submit" name="action" value="close" class="btn-danger">Close ticket</button>
+                        {% else %}
+                            <button type="submit" name="action" value="reopen" class="btn-primary">Reopen ticket</button>
+                        {% endif %}
+                    </form>
+                </div>
+            </div>
+
+            {% if messages %}
+            <div class="flash-stack">
+                {% for message in messages %}
+                <div class="flash flash-{{ message.tags }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="thread-body">
+                <div class="thread-conversation">
+                    <div class="thread-conversation-inner">
+
+                        <!-- Original message -->
+                        <div class="bubble bubble-user">
+                            <div class="bubble-head">
+                                <span class="bubble-name">{{ sender_name }}</span>
+                                <span class="bubble-when">{{ ticket.created_at|date:"M d, Y · H:i" }}</span>
+                            </div>
+                            <div class="bubble-body">{{ ticket.message|linebreaksbr }}</div>
+                        </div>
+
+                        {% for reply in replies %}
+                            {% if reply.sender_type == "admin" %}
+                            <div class="bubble bubble-admin {% if reply.is_internal %}bubble-internal{% endif %}">
+                                <div class="bubble-head">
+                                    <span class="bubble-name">{{ reply.admin.full_name|default:"Staff" }}{% if reply.is_internal %} · internal note{% endif %}</span>
+                                    <span class="bubble-when">{{ reply.created_at|date:"M d, Y · H:i" }}</span>
+                                </div>
+                                <div class="bubble-body">{{ reply.message|linebreaksbr }}</div>
+                            </div>
+                            {% elif reply.sender_type == "bot" %}
+                            <div class="bubble bubble-bot">
+                                <div class="bubble-head">
+                                    <span class="bubble-name">GraveGuard Assistant</span>
+                                    <span class="bubble-when">{{ reply.created_at|date:"M d, Y · H:i" }}</span>
+                                </div>
+                                <div class="bubble-body">{{ reply.message|linebreaksbr }}</div>
+                            </div>
+                            {% else %}
+                            <div class="bubble bubble-user">
+                                <div class="bubble-head">
+                                    <span class="bubble-name">{{ sender_name }}</span>
+                                    <span class="bubble-when">{{ reply.created_at|date:"M d, Y · H:i" }}</span>
+                                </div>
+                                <div class="bubble-body">{{ reply.message|linebreaksbr }}</div>
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+
+                    </div>
+
+                    {% if ticket.status != "closed" %}
+                    <div class="reply-box">
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="reply">
+                            <textarea name="message" class="reply-input" rows="4" placeholder="Write a reply to {{ sender_name }}…" required></textarea>
+                            <div class="reply-actions">
+                                <label class="reply-internal">
+                                    <input type="checkbox" name="is_internal" value="1">
+                                    <span>Internal note (not sent to the family)</span>
+                                </label>
+                                <button type="submit" class="btn-primary">Send reply</button>
+                            </div>
+                        </form>
+                    </div>
+                    {% else %}
+                    <div class="thread-closed-note">
+                        <strong>This ticket is closed.</strong>
+                        Reopen it from the top to send another reply.
+                    </div>
+                    {% endif %}
+                </div>
+
+                <aside class="thread-aside">
+                    <div class="aside-card">
+                        <span class="aside-label">SENDER</span>
+                        <div class="aside-sender">
+                            <span class="aside-sender-name">{{ sender_name }}</span>
+                            <span class="aside-sender-email">{{ ticket.sender_email }}</span>
+                            {% if ticket.sender_phone %}<span class="aside-sender-phone">{{ ticket.sender_phone }}</span>{% endif %}
+                        </div>
+                    </div>
+
+                    <div class="aside-card">
+                        <span class="aside-label">TICKET</span>
+                        <div class="aside-row"><span class="aside-key">Reference</span><span class="aside-val">{{ ticket.ticket_no }}</span></div>
+                        <div class="aside-row"><span class="aside-key">Topic</span><span class="aside-val">{{ ticket.get_topic_display }}</span></div>
+                        <div class="aside-row"><span class="aside-key">Priority</span><span class="aside-val">{{ ticket.get_priority_display }}</span></div>
+                        <div class="aside-row"><span class="aside-key">Source</span><span class="aside-val">{{ ticket.get_source_display }}</span></div>
+                        <div class="aside-row"><span class="aside-key">Opened</span><span class="aside-val">{{ ticket.created_at|date:"M d, Y" }}</span></div>
+                        {% if ticket.assigned_to %}
+                        <div class="aside-row"><span class="aside-key">Assigned to</span><span class="aside-val">{{ ticket.assigned_to.full_name }}</span></div>
+                        {% endif %}
+                    </div>
+
+                    {% if ticket.memorial_id %}
+                    <div class="aside-card aside-memorial">
+                        <span class="aside-label">LINKED MEMORIAL</span>
+                        <span class="aside-memorial-key">{{ ticket.memorial.plot_key }}</span>
+                        <span class="aside-memorial-name">{{ ticket.memorial.name }}</span>
+                        <a href="{% url 'admin-graves' %}?q={{ ticket.memorial.plot_key }}" class="aside-link">Open record →</a>
+                    </div>
+                    {% endif %}
+                </aside>
+            </div>
+
+        </main>
+    </div>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+</div>
+
+<script src="{% static 'js/admin-messages.js' %}"></script>
+</body>
+</html>

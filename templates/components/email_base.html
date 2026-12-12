@@ -1,0 +1,87 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}GraveGuard{% endblock %}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f5f2ec;font-family:Arial,Helvetica,sans-serif;color:#1f2328;line-height:1.6;">
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f5f2ec;padding:40px 20px;">
+<tr>
+<td align="center">
+
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #e5e0d4;">
+
+<!-- Top accent bar -->
+<tr>
+<td bgcolor="{% block accent_color %}#1a2742{% endblock %}" style="height:8px;line-height:8px;font-size:8px;">&nbsp;</td>
+</tr>
+
+<!-- Header -->
+<tr>
+<td align="center" bgcolor="#ffffff" style="padding:36px 32px 24px;border-bottom:1px solid #e5e0d4;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+<tr>
+<td align="center" width="60" height="60" bgcolor="#1a2742" style="width:60px;height:60px;border-radius:50%;text-align:center;vertical-align:middle;">
+<span style="font-family:Georgia,'Times New Roman',serif;font-weight:800;color:#ffffff;font-size:18px;letter-spacing:1px;">MSC</span>
+</td>
+</tr>
+</table>
+<div style="font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:800;color:#1a2742;letter-spacing:0.3px;line-height:1.2;margin-top:16px;">
+Manila South
+</div>
+<div style="font-size:10px;font-weight:700;letter-spacing:5px;color:#b83a2e;margin-top:8px;text-transform:uppercase;">
+CEMETERY
+</div>
+</td>
+</tr>
+
+<!-- Hero — LIGHT background, dark text -->
+<tr>
+<td align="center" bgcolor="{% block hero_bg %}#f0f8f2{% endblock %}" style="padding:40px 32px 32px;">
+<div style="font-size:11px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:{% block hero_eyebrow_color %}#2e6b4a{% endblock %};margin-bottom:16px;">
+{% block hero_eyebrow %}RECORDS OFFICE{% endblock %}
+</div>
+<h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:34px;font-weight:800;color:#1a2742;line-height:1.2;letter-spacing:-0.5px;">
+{% block hero_title %}{% endblock %}
+</h1>
+<p style="margin:16px 0 0;font-size:16px;color:#3a4048;line-height:1.55;font-weight:500;">
+{% block hero_subtitle %}{% endblock %}
+</p>
+</td>
+</tr>
+
+<!-- Body -->
+<tr>
+<td style="padding:36px 32px 32px;">
+{% block body %}{% endblock %}
+</td>
+</tr>
+
+{% block cta %}{% endblock %}
+
+<!-- Footer -->
+<tr>
+<td bgcolor="#f5f2ec" style="padding:24px 32px;text-align:center;border-top:1px solid #e5e0d4;">
+<p style="margin:0 0 8px;font-size:12px;color:#5a6169;line-height:1.5;">
+This message was sent by the Manila South Cemetery records office through GraveGuard.
+</p>
+<p style="margin:0;font-size:11px;color:#7a8088;font-style:italic;">
+Every entry in this ledger is signed by a hand. Every change is logged.
+</p>
+</td>
+</tr>
+
+</table>
+
+<p style="margin:24px auto 0;font-size:11px;color:#7a8088;text-align:center;max-width:600px;">
+If you did not request this email, you may safely ignore it.
+</p>
+
+</td>
+</tr>
+</table>
+
+</body>
+</html>

@@ -1,0 +1,571 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vacancy | GraveGuard — Manila South Cemetery</title>
+    <meta name="description" content="Vacancy survey for Manila South Cemetery records office.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="{% static 'images/logo.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/admin-vacancy.css' %}">
+</head>
+<body>
+
+<div class="app-shell">
+
+    <aside class="sidebar" id="sidebar">
+
+        <a href="{% url 'admin-homepage' %}" class="sidebar-brand">
+            <div class="brand-mark">
+                <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+            </div>
+            <div class="brand-text">
+                <span class="brand-title">Manila South</span>
+                <span class="brand-sub">CEMETERY</span>
+            </div>
+        </a>
+
+        <div class="sidebar-staff">
+            <div class="staff-avatar">
+                {% if admin %}{{ admin.first_name|slice:":1" }}{{ admin.last_name|slice:":1" }}{% else %}GU{% endif %}
+            </div>
+            <div class="staff-info">
+                <span class="staff-role">{% if admin %}{{ admin.get_role_display }}{% else %}Guest{% endif %}</span>
+                <span class="staff-name">{% if admin %}{{ admin.full_name }}{% else %}Not signed in{% endif %}</span>
+            </div>
+            <span class="staff-status" title="Signed in"></span>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="sidebar-nav-label">MAIN</div>
+
+            <a href="{% url 'admin-homepage' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 11l9-8 9 8M5 9v11h5v-7h4v7h5V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Overview</span>
+            </a>
+
+            <a href="{% url 'admin-analytics' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Analytics</span>
+            </a>
+
+            <a href="{% url 'admin-payments' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="6" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M3 10h18M7 15h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Payments</span>
+            </a>
+
+            <a href="{% url 'admin-vacancy' %}" class="sidebar-link active">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 9l9-6 9 6v11a1 1 0 01-1 1H4a1 1 0 01-1-1V9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 21V12h6v9" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                </svg>
+                <span>Vacancy</span>
+            </a>
+
+            <div class="sidebar-nav-label">RECORDS</div>
+
+            <a href="{% url 'admin-users' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="9" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M2 21c0-4 3-6 7-6s7 2 7 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    <circle cx="18" cy="9" r="3" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M15 21c0-2.5 1.8-4 4-4s4 1.5 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Users</span>
+            </a>
+
+            <a href="{% url 'admin-graves' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Graves</span>
+            </a>
+
+            <a href="{% url 'admin-messages' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin-messages' %}active{% endif %}">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Messages</span>
+            </a>
+
+
+            <div class="sidebar-nav-label">ADMINISTRATION</div>
+
+            <a href="{% url 'admin-admins' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M4 21c0-4 3.5-6 8-6s8 2 8 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Admins</span>
+            </a>
+
+            <a href="{% url 'admin-logs' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Logs</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-foot">
+            <a href="{% url 'home' %}" class="sidebar-back">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Public site
+            </a>
+            <a href="{% url 'admin-logout' %}" class="sidebar-signout">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Sign out
+            </a>
+        </div>
+    </aside>
+
+    <div class="main-area">
+
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="topbar-left">
+                    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+                        <span></span><span></span><span></span>
+                    </button>
+                    <div class="topbar-path">
+                        <span class="path-muted">Records Office</span>
+                        <span class="path-sep">/</span>
+                        <span class="path-current">Vacancy</span>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <span class="topbar-date" id="topbarDate"></span>
+                    <span class="topbar-sep">|</span>
+                    <span class="topbar-time" id="topbarTime"></span>
+                </div>
+            </div>
+        </header>
+
+        <main class="page">
+
+            <div class="page-head">
+                <div class="page-head-left">
+                    <span class="page-eyebrow">RECORDS OFFICE · VACANCY</span>
+                    <h1 class="page-title">The <em>surveyor's map.</em></h1>
+                    <p class="page-desc">
+                        Every cluster, every column, every plot. The ground of
+                        Manila South Cemetery, drawn into a single ledger —
+                        showing what is occupied and what is waiting.
+                    </p>
+                </div>
+                <div class="page-head-actions">
+                    <a href="{% url 'admin-vacancy-export' %}" class="btn-outline">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        Export Survey
+                    </a>
+                    <a href="{% url 'admin-graves' %}" class="btn-primary">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                        Mark a Plot
+                    </a>
+                </div>
+            </div>
+
+            <section class="vacancy-hero">
+                <div class="vh-main">
+                    <span class="vh-eyebrow">OPEN GROUND</span>
+                    <div class="vh-figure">
+                        <span class="vh-number">{{ available_plots|default:0|floatformat:"0g" }}</span>
+                        <span class="vh-unit">plot{{ available_plots|pluralize }} available</span>
+                    </div>
+                    <p class="vh-note">
+                        {% if has_data %}
+                            {{ vacancy_pct }}% of the {{ total_plots|floatformat:"0g" }} surveyed plots are vacant
+                            and may be assigned.
+                        {% else %}
+                            No plots surveyed yet. Vacancies will be counted here once records are imported.
+                        {% endif %}
+                    </p>
+                    {% if available_plots %}
+                    <a href="#plotSurvey" class="vh-link" id="vhShowMap">Show available plots on the map &rarr;</a>
+                    {% endif %}
+                </div>
+
+                <div class="vh-gauge">
+                    <div class="vh-gauge-head">
+                        <span class="vh-gauge-label">Vacancy rate</span>
+                        <span class="vh-gauge-value">{{ vacancy_pct }}%</span>
+                    </div>
+                    <div class="vh-bar"><spanstyle="width: {{ vacancy_pct }}%"></span></div>
+                    <div class="vh-gauge-foot">
+                        <span>{{ available_plots|default:0|floatformat:"0g" }} vacant</span>
+                        <span>{{ occupied_plots|default:0|floatformat:"0g" }} occupied</span>
+                    </div>
+                </div>
+
+                <div class="vh-aside">
+                    <span class="vh-aside-label">Most vacant cluster</span>
+                    {% if most_vacant %}
+                        <span class="vh-aside-value">{{ most_vacant.name }}</span>
+                        <span class="vh-aside-meta">
+                            {{ most_vacant.available|floatformat:"0g" }} of {{ most_vacant.total|floatformat:"0g" }} plots open
+                        </span>
+                    {% else %}
+                        <span class="vh-aside-value">—</span>
+                        <span class="vh-aside-meta">no vacancies recorded</span>
+                    {% endif %}
+                </div>
+            </section>
+
+            <div class="survey-strip">
+                <div class="survey-cell">
+                    <span class="survey-label">Total Plots</span>
+                    <span class="survey-value">{{ total_plots|default:0|floatformat:"0g" }}</span>
+                    <span class="survey-meta">across all clusters</span>
+                </div>
+                <div class="survey-divider"></div>
+                <div class="survey-cell survey-cell-highlight">
+                    <span class="survey-label">Available</span>
+                    <span class="survey-value survey-value-avail">{{ available_plots|default:0|floatformat:"0g" }}</span>
+                    <span class="survey-meta">open for use</span>
+                </div>
+                <div class="survey-divider"></div>
+                <div class="survey-cell">
+                    <span class="survey-label">Occupied</span>
+                    <span class="survey-value survey-value-occ">{{ occupied_plots|default:0|floatformat:"0g" }}</span>
+                    <span class="survey-meta">in use</span>
+                </div>
+                <div class="survey-divider"></div>
+                <div class="survey-cell">
+                    <span class="survey-label">Clusters</span>
+                    <span class="survey-value">{{ cluster_count|default:0|floatformat:"0g" }}</span>
+                    <span class="survey-meta">mapped</span>
+                </div>
+            </div>
+
+            <div class="map-grid">
+
+                <div class="panel panel-map" id="plotSurvey">
+                    <header class="panel-head">
+                        <div>
+                            <span class="panel-eyebrow">PLOT SURVEY · GROUND VIEW</span>
+                            <h2 class="panel-title">The cemetery, plot by plot</h2>
+                        </div>
+                        <div class="map-tools">
+                            <div class="map-filter" role="group" aria-label="Map filter">
+                                <button type="button" class="map-filter-btn active" data-filter="all">All plots</button>
+                                <button type="button" class="map-filter-btn" data-filter="available">Available only</button>
+                            </div>
+                            <div class="map-legend">
+                                <span class="map-legend-item">
+                                    <span class="map-mark map-mark-avail"></span>
+                                    Available
+                                </span>
+                                <span class="map-legend-item">
+                                    <span class="map-mark map-mark-occ"></span>
+                                    Occupied
+                                </span>
+                                <span class="map-legend-item">
+                                    <span class="map-mark map-mark-crit"></span>
+                                    Critical
+                                </span>
+                                <span class="map-legend-item">
+                                    <span class="map-mark map-mark-unk"></span>
+                                    Unsurveyed
+                                </span>
+                            </div>
+                        </div>
+                    </header>
+
+                    <div class="map-canvas" id="mapCanvas">
+                        {% if has_data %}
+                            {% for grid in cluster_grids %}
+                            <div class="cluster-map-block">
+                                <div class="cluster-map-head">
+                                    <span class="cluster-map-name">{{ grid.cluster_name }}</span>
+                                    <span class="cluster-map-meta">
+                                        <span class="cluster-avail-badge{% if not grid.available %} is-zero{% endif %}">{{ grid.available|floatformat:"0g" }} available</span>
+                                        <span>{{ grid.total|floatformat:"0g" }} total</span>
+                                    </span>
+                                </div>
+                                <div class="plot-grid" role="grid"style="grid-template-columns: repeat({{ grid.max_col }}, 1fr);"
+                                     aria-label="Plot survey grid for {{ grid.cluster_name }}">
+                                    {% for row in grid.rows %}
+                                        {% for cell in row.cells %}
+                                        <div class="plot plot-{{ cell.state }}"
+                                             data-coord="{{ cell.coord }}"
+                                             {% if cell.plot_key %}title="{{ cell.plot_key }}{% if cell.name %} — {{ cell.name }}{% endif %}"{% else %}title="Unsurveyed — {{ cell.coord }}"{% endif %}>
+                                            <span class="plot-inner"></span>
+                                            <span class="plot-coord">{{ cell.coord }}</span>
+                                        </div>
+                                        {% endfor %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% endfor %}
+
+                            <div class="map-foot">
+                                <span class="map-foot-label">Ground coordinates</span>
+                                <span class="map-foot-value">
+                                    {{ total_plots|floatformat:"0g" }} plot{{ total_plots|pluralize }} · {{ cluster_count }} cluster{{ cluster_count|pluralize }}
+                                </span>
+                            </div>
+                        {% else %}
+                            <div class="map-empty">
+                                <div class="map-overlay-mark">§</div>
+                                <p>
+                                    No survey data loaded yet.
+                                    Once the cemetery's plot records are imported,
+                                    the grid will fill in — cluster by cluster,
+                                    column by column.
+                                </p>
+                            </div>
+                            <div class="map-foot">
+                                <span class="map-foot-label">Ground coordinates</span>
+                                <span class="map-foot-value">0 plots · 0 clusters</span>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="side-stack">
+
+                    <div class="panel">
+                        <header class="panel-head">
+                            <div>
+                                <span class="panel-eyebrow">LEGEND</span>
+                                <h2 class="panel-title">Reading the map</h2>
+                            </div>
+                        </header>
+                        <div class="legend-list">
+                            <div class="legend-row">
+                                <span class="legend-mark legend-mark-avail"></span>
+                                <div>
+                                    <strong>Available</strong>
+                                    <p>Plot is empty and may be assigned.</p>
+                                </div>
+                            </div>
+                            <div class="legend-row">
+                                <span class="legend-mark legend-mark-occ"></span>
+                                <div>
+                                    <strong>Occupied</strong>
+                                    <p>Plot has a recorded burial and lease is active.</p>
+                                </div>
+                            </div>
+                            <div class="legend-row">
+                                <span class="legend-mark legend-mark-crit"></span>
+                                <div>
+                                    <strong>Critical</strong>
+                                    <p>Plot is occupied but its lease is expiring, overdue, or unpaid.</p>
+                                </div>
+                            </div>
+                            <div class="legend-row">
+                                <span class="legend-mark legend-mark-unk"></span>
+                                <div>
+                                    <strong>Unsurveyed</strong>
+                                    <p>Plot position exists, but status is unverified.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="notice-card">
+                        <div class="notice-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                                <path d="M12 8v4M12 16h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <div class="notice-body">
+                            <span class="notice-label">SURVEYOR'S NOTE</span>
+                            <p>
+                                Plots are marked only after physical verification.
+                                A plot's status is updated by hand and countersigned
+                                by the records administrator.
+                            </p>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="vacancy-lists">
+                <div class="panel panel-vacancy">
+                    <header class="panel-head">
+                        <div>
+                            <span class="panel-eyebrow">WHERE SPACE REMAINS</span>
+                            <h2 class="panel-title">Clusters with the most vacancy</h2>
+                        </div>
+                    </header>
+                    {% if top_clusters %}
+                    <ol class="rank-list">
+                        {% for c in top_clusters %}
+                        <li class="rank-row">
+                            <span class="rank-no">{{ forloop.counter }}</span>
+                            <div class="rank-body">
+                                <div class="rank-head">
+                                    <span class="rank-name">{{ c.name }}</span>
+                                    <span class="rank-count">{{ c.available|floatformat:"0g" }} open</span>
+                                </div>
+                                <div class="rank-bar"><spanstyle="width: {{ c.avail_pct }}%"></span></div>
+                                <span class="rank-meta">{{ c.avail_pct }}% of {{ c.total|floatformat:"0g" }} plots</span>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ol>
+                    {% else %}
+                    <div class="rank-empty">No vacant plots recorded.</div>
+                    {% endif %}
+                </div>
+
+                <div class="panel panel-vacancy">
+                    <header class="panel-head">
+                        <div>
+                            <span class="panel-eyebrow">READY TO ASSIGN</span>
+                            <h2 class="panel-title">Next open plots</h2>
+                        </div>
+                    </header>
+                    {% if next_open %}
+                    <ul class="open-list">
+                        {% for p in next_open %}
+                        <li class="open-row">
+                            <span class="open-key">{{ p.plot_key }}</span>
+                            <span class="open-cluster">{{ p.cluster }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <div class="rank-empty">No open plots to assign.</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="panel">
+                <header class="panel-head">
+                    <div>
+                        <span class="panel-eyebrow">CLUSTER LEDGER</span>
+                        <h2 class="panel-title">Vacancy by cluster</h2>
+                    </div>
+                </header>
+
+                <div class="cluster-table-wrap">
+                    <table class="cluster-table">
+                        <thead>
+                            <tr>
+                                <th class="col-cluster">Cluster</th>
+                                <th class="col-columns">Columns</th>
+                                <th class="col-plots">Total Plots</th>
+                                <th class="col-avail">Available</th>
+                                <th class="col-occ">Occupied</th>
+                                <th class="col-bar">Vacancy</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if clusters %}
+                                {% for cluster in clusters %}
+                                <tr{% if cluster.available %} class="row-has-vacancy"{% endif %}>
+                                    <td class="col-cluster">{{ cluster.name }}</td>
+                                    <td class="col-columns">{{ cluster.columns }}</td>
+                                    <td class="col-plots">{{ cluster.total|floatformat:"0g" }}</td>
+                                    <td class="col-avail">{{ cluster.available|floatformat:"0g" }}</td>
+                                    <td class="col-occ">{{ cluster.occupied|floatformat:"0g" }}</td>
+                                    <td class="col-bar">
+                                        <div class="bar-track">
+                                            <div class="bar-fill bar-fill-avail"style="width: {{ cluster.avail_pct }}%"></div>
+                                        </div>
+                                        <span class="bar-pct">{{ cluster.avail_pct }}%</span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                {% for i in "12345678" %}
+                                <tr class="row-empty">
+                                    <td class="col-cluster">Cluster {{ forloop.counter|stringformat:"02d" }}</td>
+                                    <td class="col-columns">—</td>
+                                    <td class="col-plots">—</td>
+                                    <td class="col-avail">—</td>
+                                    <td class="col-occ">—</td>
+                                    <td class="col-bar">
+                                        <div class="bar-track">
+                                            <div class="bar-fill bar-fill-avail" style="width: 0%"></div>
+                                        </div>
+                                        <span class="bar-pct">0%</span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="table-foot">
+                    <span class="table-foot-label">Showing</span>
+                    <span class="table-foot-value">
+                        {{ cluster_count }} cluster{{ cluster_count|pluralize }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="page-foot">
+                <div class="foot-line"></div>
+                <p class="foot-note">
+                    The ground doesn't change. Only the marking of it does.
+                    When the first cluster is surveyed, this page will become
+                    a living map — plot by plot, column by column.
+                </p>
+            </div>
+
+        </main>
+
+    </div>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+</div>
+
+<script>
+(function () {
+    var canvas = document.getElementById('mapCanvas');
+    var buttons = document.querySelectorAll('.map-filter-btn');
+    if (!canvas || !buttons.length) return;
+
+    function setFilter(value) {
+        canvas.classList.toggle('show-available-only', value === 'available');
+        buttons.forEach(function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-filter') === value);
+        });
+    }
+
+    buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            setFilter(btn.getAttribute('data-filter'));
+        });
+    });
+
+    var showMap = document.getElementById('vhShowMap');
+    if (showMap) {
+        showMap.addEventListener('click', function () {
+            setFilter('available');
+        });
+    }
+})();
+</script>
+<script src="{% static 'js/admin-vacancy.js' %}"></script>
+</body>
+</html>

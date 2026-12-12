@@ -1,0 +1,40 @@
+/* ---------- date fields: typed / pasted text + calendar ---------- */
+.date-combo { position: relative; }
+
+.date-combo .date-text {
+    width: 100%;
+    padding: 11px 50px 11px 14px;
+    font-family: var(--font-sans, 'Inter', sans-serif);
+    font-size: 14px;
+    color: var(--text-dark, #1f2328);
+    background: var(--white, #fff);
+    border: 1px solid var(--border-strong, rgba(26, 39, 66, 0.18));
+    border-radius: 4px;
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+.date-combo .date-text::placeholder { color: var(--text-muted, #6b6f76); opacity: .7; }
+.date-combo .date-text:focus {
+    outline: none;
+    border-color: var(--navy, #1a2742);
+    box-shadow: 0 0 0 3px rgba(26, 39, 66, 0.10);
+}
+
+.date-cal-btn {
+    position: absolute; top: 1px; right: 1px; bottom: 1px; width: 44px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--off-white, #f5f2ec);
+    border: 0; border-left: 1px solid var(--border, rgba(26, 39, 66, 0.10));
+    border-radius: 0 3px 3px 0;
+    color: var(--navy, #1a2742);
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease;
+}
+.date-cal-btn:hover { background: var(--navy, #1a2742); color: var(--white, #fff); }
+.date-cal-btn:focus-visible { outline: 2px solid var(--navy, #1a2742); outline-offset: -2px; }
+
+/* the real calendar, kept invisible so the browser can still open it */
+.date-native {
+    position: absolute; right: 0; bottom: 0;
+    width: 1px; height: 1px; padding: 0; border: 0;
+    opacity: 0; pointer-events: none;
+}

@@ -1,0 +1,580 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About the Project | GraveGuard | Manila South Cemetery</title>
+    <meta name="description" content="About the GraveGuard capstone project, a study by three fourth year BSIT students of E.A.R.I.S.T. Manila on cemetery management at Manila South Cemetery.">
+    <link rel="icon" type="image/png" href="{% static 'images/logo.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'images/logo.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/about-the-project.css' %}">
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+    <div class="container topbar-inner">
+        <div class="topbar-left">
+            <span class="topbar-dot"></span>
+            <span>Est. 1903 · Makati City, Metro Manila</span>
+        </div>
+        <div class="topbar-right">
+            <span>Open Daily · 6:00 AM to 8:00 PM</span>
+            <span class="topbar-sep">|</span>
+            <span>+63 (2) 8888 1234</span>
+        </div>
+    </div>
+</div>
+
+<!-- NAVBAR -->
+<header class="navbar" id="navbar">
+    <div class="container navbar-inner">
+        <a href="{% url 'home' %}" class="brand">
+            <div class="brand-mark">
+                <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+            </div>
+            <div class="brand-text">
+                <span class="brand-title">Manila South</span>
+                <span class="brand-sub">CEMETERY</span>
+            </div>
+        </a>
+
+        <nav class="nav-links" id="navLinks">
+            <a href="{% url 'home' %}" class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">Home</a>
+            <a href="{% url 'how-it-works' %}" class="nav-link {% if request.resolver_match.url_name == 'how-it-works' %}active{% endif %}">How It Works</a>
+
+            <div class="nav-dropdown">
+                <button class="nav-link nav-dropdown-toggle {% if request.resolver_match.url_name == 'about-us' or request.resolver_match.url_name == 'about-the-project' %}active{% endif %}" type="button">
+                    More
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                        <path d="M1 3l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+                <div class="nav-dropdown-menu">
+                    <a href="{% url 'about-us' %}" class="{% if request.resolver_match.url_name == 'about-us' %}active-sub{% endif %}">About Us</a>
+                    <a href="{% url 'about-the-project' %}" class="{% if request.resolver_match.url_name == 'about-the-project' %}active-sub{% endif %}">About the Project</a>
+                </div>
+            </div>
+
+            <a href="{% url 'download' %}" class="btn-download">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 3v12M7 11l5 5 5-5M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Download App
+            </a>
+
+            <a href="{% url 'admin-login' %}" class="btn-admin {% if request.resolver_match.url_name == 'admin-login' %}active-admin{% endif %}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                </svg>
+                Admin
+            </a>
+        </nav>
+
+        <button class="nav-toggle" id="navToggle" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+        </button>
+    </div>
+</header>
+
+<!-- OPENING -->
+<section class="opening">
+    <div class="container opening-inner">
+        <div class="opening-eyebrow">
+            <span class="line"></span>
+            <span>ABOUT THE PROJECT</span>
+            <span class="line"></span>
+        </div>
+
+        <h1 class="opening-title">
+            A capstone study,<br>
+            <em>of a single problem.</em>
+        </h1>
+
+        <p class="opening-lede">
+            GraveGuard is the working system that came out of a capstone study on
+            cemetery management at Manila South Cemetery. It is not a business.
+            It is not a startup. It is a study, built by three fourth year BSIT
+            students of E.A.R.I.S.T. Manila, and it exists to answer one research
+            question.
+        </p>
+
+        <div class="opening-signature">
+            <span class="sig-line"></span>
+            <span class="sig-text">E.A.R.I.S.T. Manila · Capstone Project · 2026</span>
+        </div>
+    </div>
+</section>
+
+<!-- SUBJECT PHOTO -->
+<section class="subject-photo">
+    <div class="container">
+        <figure class="subject-frame">
+            <img src="{% static 'images/about-project/cemetery.jpg' %}"
+                 alt="Manila South Cemetery, the subject of the study"
+                 onerror="this.style.display='none'; this.parentNode.classList.add('photo-fallback');">
+            <span class="photo-label">Manila South Cemetery</span>
+        </figure>
+        <figcaption class="subject-caption">
+            <span class="caption-mark">"</span>
+            <p>The subject of the study. One of the largest and most historically significant memorial parks in the National Capital Region.</p>
+            <span class="caption-attr">Makati City · Est. 1903</span>
+        </figcaption>
+    </div>
+</section>
+
+<!-- THE PROBLEM -->
+<section class="problem">
+    <div class="container">
+        <div class="section-head">
+            <span class="section-eyebrow">THE PROBLEM</span>
+            <h2 class="section-title">What the study <em>set out to address.</em></h2>
+            <p class="section-desc">
+                Memorial parks worldwide are beginning to adopt web based management
+                platforms with interactive visualization and forecasting. Many memorial
+                parks in the Philippines, however, still depend on manual and ledger
+                based processes. Manila South Cemetery is one of them.
+            </p>
+        </div>
+
+        <div class="problem-grid">
+
+            <article class="problem-item">
+                <div class="problem-num">01</div>
+                <h3>Manual records</h3>
+                <p>
+                    Plot monitoring, payment tracking, and record keeping at the cemetery
+                    are still done by hand or with basic digital tools. Burial records
+                    are hard to find, often out of date, and sometimes incomplete.
+                </p>
+            </article>
+
+            <article class="problem-item">
+                <div class="problem-num">02</div>
+                <h3>Navigation difficulty</h3>
+                <p>
+                    The cemetery is large and densely populated. Families who visit often
+                    cannot find the grave they came for. This is especially difficult
+                    during peak visitation periods such as Undas.
+                </p>
+            </article>
+
+            <article class="problem-item">
+                <div class="problem-num">03</div>
+                <h3>No spatial view</h3>
+                <p>
+                    Existing systems store static records, but do not offer a visual or
+                    spatial view of the cemetery. Administrators and visitors have no
+                    way to see where a plot sits within its cluster.
+                </p>
+            </article>
+
+            <article class="problem-item">
+                <div class="problem-num">04</div>
+                <h3>No predictive analytics</h3>
+                <p>
+                    Existing systems do not analyze payment behavior or forecast
+                    maintenance defaults. Administrators cannot see which plot owners
+                    are at risk of missing payments.
+                </p>
+            </article>
+
+        </div>
+    </div>
+</section>
+
+<!-- THE GAP -->
+<section class="gap">
+    <div class="container gap-inner">
+        <span class="section-eyebrow light">THE GAP</span>
+        <h2 class="section-title light">What nobody has <em>built yet.</em></h2>
+
+        <p class="gap-body">
+            Standard Geographic Information Systems and basic financial software have
+            improved operations in other sectors. But these platforms have not been
+            adapted for the complex spatial requirements and dynamic revenue lifecycles
+            of local memorial parks in the Philippines. No existing system integrates
+            2.5D spatial mapping with predictive payment analytics to forecast
+            maintenance defaults for a public cemetery in the Philippines.
+        </p>
+
+        <p class="gap-body">
+            This is the gap that the study addresses. Not a missing feature in an
+            existing product, but an entire category of system that does not exist
+            for local memorial parks.
+        </p>
+    </div>
+</section>
+
+<!-- THE PROPOSED SYSTEM -->
+<section class="proposed">
+    <div class="container">
+        <div class="section-head">
+            <span class="section-eyebrow">THE PROPOSED SYSTEM</span>
+            <h2 class="section-title">Two core features, <em>one mobile app.</em></h2>
+            <p class="section-desc">
+                GraveGuard is the proposed Intelligent Cemetery Management Information
+                System. It integrates two features that existing systems keep separate,
+                delivered as a mobile application for families and a web dashboard for
+                the records office.
+            </p>
+        </div>
+
+        <div class="features">
+
+            <article class="feature">
+                <div class="feature-icon">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                        <path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                        <path d="M9 3v15M15 6v15" stroke="currentColor" stroke-width="1.8"/>
+                    </svg>
+                </div>
+                <h3>2.5D spatial mapping</h3>
+                <p>
+                    A semi 3D representation of plots and structures, giving visitors a
+                    navigable visual view of where a grave sits within its cluster. The
+                    map opens on the phone, so the visitor can find the plot on arrival.
+                </p>
+            </article>
+
+            <article class="feature">
+                <div class="feature-icon">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                        <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <h3>Predictive payment analytics</h3>
+                <p>
+                    Analysis of historical payment data to identify patterns and forecast
+                    possible delays or missed payments. This allows the administration
+                    to send timely reminders and improve revenue collection.
+                </p>
+            </article>
+
+        </div>
+
+        <!-- MOBILE APP PREVIEW (phone-shaped) -->
+        <div class="app-preview">
+            <div class="app-copy">
+                <span class="section-eyebrow">THE MOBILE APP</span>
+                <h3 class="app-title">Designed for the phone in a visitor's hand.</h3>
+                <p>
+                    The public side of GraveGuard is a mobile application. Visitors open
+                    the app on their phone, search a name, see the plot on a map, and
+                    walk to the grave. No account is required, and no download is
+                    mandatory to view a record.
+                </p>
+                <p>
+                    A web dashboard is provided for the records office, where administrators
+                    enter, verify, and maintain the records that appear on the public app.
+                </p>
+            </div>
+
+            <figure class="phone-frame">
+                <div class="phone-notch"></div>
+                <div class="phone-screen">
+                    <img src="{% static 'images/about-project/system.png' %}"
+                         alt="Screenshot of the GraveGuard mobile app"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('photo-fallback');">
+                </div>
+                <div class="phone-home"></div>
+                <figcaption class="phone-caption">GraveGuard · Mobile App</figcaption>
+            </figure>
+        </div>
+    </div>
+</section>
+
+<!-- THE RESEARCH QUESTION -->
+<section class="question">
+    <div class="container question-inner">
+        <span class="section-eyebrow">THE RESEARCH QUESTION</span>
+        <p class="question-quote">
+            "How can an intelligent cemetery management information system,
+            integrating 2.5D spatial mapping and predictive payment analytics,
+            improve the operational efficiency of Manila South Cemetery?"
+        </p>
+    </div>
+</section>
+
+<!-- FIELDWORK PHOTO -->
+<section class="fieldwork">
+    <div class="container">
+        <div class="fieldwork-grid">
+            <figure class="fieldwork-frame">
+                <img src="{% static 'images/about-project/fieldwork.jpg' %}"
+                     alt="The researchers conducting fieldwork at Manila South Cemetery"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('photo-fallback');">
+                <span class="photo-label">Fieldwork</span>
+            </figure>
+
+            <div class="fieldwork-copy">
+                <span class="section-eyebrow">FIELDWORK</span>
+                <h2 class="section-title left">The research was done <em>on site.</em></h2>
+                <p>
+                    The study was not conducted from a desk. The researchers visited
+                    Manila South Cemetery multiple times to observe the record keeping
+                    process, to coordinate with the cemetery administration, and to
+                    verify burial records against the physical ledgers.
+                </p>
+                <p>
+                    Every plot marker in the system corresponds to a grave that was
+                    physically visited. Every record that is published was cross
+                    checked against the cemetery's own records before it was entered.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- THE SCHOOL -->
+<section class="school">
+    <div class="container">
+        <div class="school-hero">
+            <figure class="school-frame">
+                <img src="{% static 'images/about-project/school.jpg' %}"
+                     alt="E.A.R.I.S.T. Manila campus"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('photo-fallback');">
+                <span class="photo-label">E.A.R.I.S.T. Manila</span>
+            </figure>
+        </div>
+
+        <div class="school-grid">
+
+            <div class="school-copy">
+                <span class="section-eyebrow">THE SCHOOL</span>
+                <h2 class="section-title left">E.A.R.I.S.T. Manila.</h2>
+
+                <p>
+                    GraveGuard is submitted in partial fulfillment of the requirements
+                    for the degree of Bachelor of Science in Information Technology at
+                    the Eulogio "Amang" Rodriguez Institute of Science and Technology
+                    (E.A.R.I.S.T.) Manila.
+                </p>
+
+                <p>
+                    The project is developed under the supervision of a capstone adviser,
+                    reviewed by a panel of faculty members, and defended as a thesis
+                    output. It is not deployed as a commercial product, and it is not
+                    affiliated with any business or government agency.
+                </p>
+
+                <p>
+                    The purpose of the project is academic. It exists to answer the
+                    research question stated above, and to demonstrate that an
+                    intelligent cemetery management information system is feasible for
+                    a local memorial park in the Philippines.
+                </p>
+            </div>
+
+            <aside class="school-facts">
+                <div class="fact">
+                    <span class="fact-label">Institution</span>
+                    <span class="fact-value">E.A.R.I.S.T. Manila</span>
+                </div>
+                <div class="fact">
+                    <span class="fact-label">Full name</span>
+                    <span class="fact-value">Eulogio "Amang" Rodriguez Institute of Science and Technology</span>
+                </div>
+                <div class="fact">
+                    <span class="fact-label">Program</span>
+                    <span class="fact-value">BS Information Technology</span>
+                </div>
+                <div class="fact">
+                    <span class="fact-label">Researchers</span>
+                    <span class="fact-value">Lapid, Ramos, Toledo</span>
+                </div>
+                <div class="fact">
+                    <span class="fact-label">Partner institution</span>
+                    <span class="fact-value">Manila South Cemetery</span>
+                </div>
+                <div class="fact">
+                    <span class="fact-label">Purpose</span>
+                    <span class="fact-value">Academic requirement</span>
+                </div>
+            </aside>
+
+        </div>
+    </div>
+</section>
+
+<!-- THE PURPOSE -->
+<section class="purpose">
+    <div class="container">
+        <div class="section-head">
+            <span class="section-eyebrow">THE PURPOSE</span>
+            <h2 class="section-title">What the study <em>intends to do.</em></h2>
+            <p class="section-desc">
+                The study intends to improve cemetery administration at Manila South
+                Cemetery in three areas: accuracy, efficiency, and usability.
+            </p>
+        </div>
+
+        <div class="purpose-grid">
+
+            <article class="purpose-item">
+                <div class="purpose-num">01</div>
+                <h3>Reduce navigation difficulty</h3>
+                <p>
+                    Give visitors a clear, visual way to locate a grave without having
+                    to ask at the gate or search the grounds blindly.
+                </p>
+            </article>
+
+            <article class="purpose-item">
+                <div class="purpose-num">02</div>
+                <h3>Reduce administrative workload</h3>
+                <p>
+                    Replace manual ledger based record keeping with a searchable,
+                    verified, and attributed system that the office can trust.
+                </p>
+            </article>
+
+            <article class="purpose-item">
+                <div class="purpose-num">03</div>
+                <h3>Improve financial oversight</h3>
+                <p>
+                    Provide transparent payment tracking with proactive revenue
+                    forecasting, so that maintenance defaults can be anticipated
+                    rather than discovered.
+                </p>
+            </article>
+
+        </div>
+    </div>
+</section>
+
+<!-- WHAT THIS PROJECT IS NOT -->
+<section class="not">
+    <div class="container">
+        <div class="section-head">
+            <span class="section-eyebrow">WHAT THIS PROJECT IS NOT</span>
+            <h2 class="section-title">A short list of <em>clear edges.</em></h2>
+            <p class="section-desc">
+                Every project has boundaries. These are ours.
+            </p>
+        </div>
+
+        <div class="not-grid">
+
+            <div class="not-item">
+                <span class="not-mark">✕</span>
+                <div>
+                    <h4>Not a business.</h4>
+                    <p>
+                        There is no incorporation, no funding, and no revenue model.
+                        The project exists because it is a school requirement.
+                    </p>
+                </div>
+            </div>
+
+            <div class="not-item">
+                <span class="not-mark">✕</span>
+                <div>
+                    <h4>Not affiliated with the government.</h4>
+                    <p>
+                        The project coordinates with Manila South Cemetery for research
+                        access, but it is not part of any government agency and is not
+                        endorsed by any government body.
+                    </p>
+                </div>
+            </div>
+
+            <div class="not-item">
+                <span class="not-mark">✕</span>
+                <div>
+                    <h4>Not a genealogy site.</h4>
+                    <p>
+                        The system indexes graves. It does not build family trees, does
+                        not collect relatives' names, and does not store information
+                        about the living.
+                    </p>
+                </div>
+            </div>
+
+            <div class="not-item">
+                <span class="not-mark">✕</span>
+                <div>
+                    <h4>Not finished.</h4>
+                    <p>
+                        This is a capstone prototype. Its scope is defined by the study,
+                        not by a production deployment. It will be defended before a
+                        panel and graded as a thesis output.
+                    </p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</section>
+
+<!-- CLOSING -->
+<section class="closing">
+    <div class="container closing-inner">
+        <p class="closing-quote">
+            "A cemetery is a public good.<br>
+            <em>It should be indexed like one.</em>"
+        </p>
+        <div class="closing-actions">
+            <a href="{% url 'home' %}" class="btn btn-primary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 12l9-9 9 9M5 10v10h14V10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Back to Home
+            </a>
+            <a href="{% url 'about-us' %}" class="btn btn-ghost">
+                About Us
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+    <div class="container footer-grid">
+        <div class="footer-brand">
+            <div class="brand">
+                <div class="brand-mark">
+                    <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                         onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+                </div>
+                <div class="brand-text">
+                    <span class="brand-title">Manila South</span>
+                    <span class="brand-sub">CEMETERY</span>
+                </div>
+            </div>
+            <p>A capstone project by three fourth year BSIT students of E.A.R.I.S.T. Manila, developed in coordination with Manila South Cemetery.</p>
+        </div>
+
+        <div class="footer-col">
+            <h4>Navigate</h4>
+            <a href="{% url 'home' %}">Home</a>
+            <a href="{% url 'how-it-works' %}">How It Works</a>
+            <a href="{% url 'about-us' %}">About Us</a>
+            <a href="{% url 'about-the-project' %}">About the Project</a>
+        </div>
+
+        <div class="footer-col">
+            <h4>Contact</h4>
+            <p>Makati City, Metro Manila</p>
+        </div>
+    </div>
+
+    <div class="footer-bottom">
+        <div class="container footer-bottom-inner">
+            <span>© 2026 GraveGuard</span>
+            <span>E.A.R.I.S.T. Manila · Capstone Project</span>
+        </div>
+    </div>
+</footer>
+
+<script src="{% static 'js/about-the-project.js' %}"></script>
+</body>
+</html>

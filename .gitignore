@@ -1,0 +1,23 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+
+.env
+
+
+# Node
+node_modules/
+
+# Flutter / Dart
+.dart_tool/
+build/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

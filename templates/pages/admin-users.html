@@ -1,0 +1,662 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Users | GraveGuard — Manila South Cemetery</title>
+    <meta name="description" content="Registered users of Manila South Cemetery records office.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="{% static 'images/logo.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'images/logo.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/admin-users.css' %}">
+</head>
+<body>
+
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+        <a href="{% url 'admin-homepage' %}" class="sidebar-brand">
+            <div class="brand-mark">
+                <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+            </div>
+            <div class="brand-text">
+                <span class="brand-title">Manila South</span>
+                <span class="brand-sub">CEMETERY</span>
+            </div>
+        </a>
+
+        <div class="sidebar-staff">
+            <div class="staff-avatar">
+                {% if admin %}{{ admin.first_name|slice:":1" }}{{ admin.last_name|slice:":1" }}{% else %}GU{% endif %}
+            </div>
+            <div class="staff-info">
+                <span class="staff-role">{% if admin %}{{ admin.get_role_display }}{% else %}Guest{% endif %}</span>
+                <span class="staff-name">{% if admin %}{{ admin.full_name }}{% else %}Not signed in{% endif %}</span>
+            </div>
+            <span class="staff-status" title="Signed in"></span>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="sidebar-nav-label">MAIN</div>
+            <a href="{% url 'admin-homepage' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 11l9-8 9 8M5 9v11h5v-7h4v7h5V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Overview</span>
+            </a>
+            <a href="{% url 'admin-analytics' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Analytics</span>
+            </a>
+            <a href="{% url 'admin-payments' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="6" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M3 10h18M7 15h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Payments</span>
+            </a>
+            <a href="{% url 'admin-vacancy' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 9l9-6 9 6v11a1 1 0 01-1 1H4a1 1 0 01-1-1V9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 21V12h6v9" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                </svg>
+                <span>Vacancy</span>
+            </a>
+
+            <div class="sidebar-nav-label">RECORDS</div>
+            <a href="{% url 'admin-users' %}" class="sidebar-link active">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="9" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M2 21c0-4 3-6 7-6s7 2 7 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    <circle cx="18" cy="9" r="3" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M15 21c0-2.5 1.8-4 4-4s4 1.5 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Users</span>
+            </a>
+            <a href="{% url 'admin-graves' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Graves</span>
+            </a>
+            <a href="{% url 'admin-messages' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin-messages' %}active{% endif %}">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Messages</span>
+            </a>
+
+            <div class="sidebar-nav-label">ADMINISTRATION</div>
+            <a href="{% url 'admin-admins' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M4 21c0-4 3.5-6 8-6s8 2 8 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Admins</span>
+            </a>
+            <a href="{% url 'admin-logs' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Logs</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-foot">
+            <a href="{% url 'home' %}" class="sidebar-back">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Public site
+            </a>
+            <a href="{% url 'admin-logout' %}" class="sidebar-signout">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Sign out
+            </a>
+        </div>
+    </aside>
+
+    <div class="main-area">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="topbar-left">
+                    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+                        <span></span><span></span><span></span>
+                    </button>
+                    <div class="topbar-path">
+                        <span class="path-muted">Records Office</span>
+                        <span class="path-sep">/</span>
+                        <span class="path-current">Users</span>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <span class="topbar-date" id="topbarDate"></span>
+                    <span class="topbar-sep">|</span>
+                    <span class="topbar-time" id="topbarTime"></span>
+                </div>
+            </div>
+        </header>
+
+        <main class="page">
+
+            <div class="page-head">
+                <div class="page-head-left">
+                    <span class="page-eyebrow">RECORDS OFFICE · REGISTERED USERS</span>
+                    <h1 class="page-title">The <em>register.</em></h1>
+                    <p class="page-desc">
+                        Pending registrations at the top. Click any card to inspect the full details, documents,
+                        and linked deceased record. Approve or reject from inside the detail view.
+                    </p>
+                </div>
+                <div class="page-head-actions">
+                    <button type="button" class="btn-primary" id="openCreateBtn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                        Add User
+                    </button>
+                </div>
+            </div>
+
+            {% if messages %}
+            <div class="flash-stack">
+                {% for message in messages %}
+                <div class="flash flash-{{ message.tags }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="summary-strip">
+                <div class="summary-cell">
+                    <span class="summary-label">Total</span>
+                    <span class="summary-value">{{ total }}</span>
+                    <span class="summary-meta">registered</span>
+                </div>
+                <div class="summary-divider"></div>
+                <div class="summary-cell summary-cell-warn {% if pending %}summary-cell-pulse{% endif %}">
+                    <span class="summary-label">Pending</span>
+                    <span class="summary-value">{{ pending }}</span>
+                    <span class="summary-meta">awaiting review</span>
+                </div>
+                <div class="summary-divider"></div>
+                <div class="summary-cell summary-cell-good">
+                    <span class="summary-label">Approved</span>
+                    <span class="summary-value">{{ approved }}</span>
+                    <span class="summary-meta">verified</span>
+                </div>
+                <div class="summary-divider"></div>
+                <div class="summary-cell summary-cell-bad">
+                    <span class="summary-label">Rejected</span>
+                    <span class="summary-value">{{ rejected }}</span>
+                    <span class="summary-meta">turned away</span>
+                </div>
+                <div class="summary-divider"></div>
+                <div class="summary-cell">
+                    <span class="summary-label">Cancelled</span>
+                    <span class="summary-value">{{ cancelled }}</span>
+                    <span class="summary-meta">revoked</span>
+                </div>
+            </div>
+
+            <!-- ============================================================
+                 PENDING SECTION — always on top
+                 ============================================================ -->
+            <div class="pending-section">
+                <header class="pending-section-head">
+                    <div class="pending-section-title-wrap">
+                        <span class="pending-dot"></span>
+                        <div>
+                            <span class="pending-eyebrow">AWAITING REVIEW</span>
+                            <h2 class="pending-title">
+                                {% if pending_users %}
+                                    {{ pending_users|length }} registration{{ pending_users|length|pluralize }} pending
+                                {% else %}
+                                    No pending users for now
+                                {% endif %}
+                            </h2>
+                        </div>
+                    </div>
+                    {% if pending_users %}
+                    <span class="pending-count-pill">{{ pending_users|length }} pending</span>
+                    {% endif %}
+                </header>
+
+                {% if pending_users %}
+                <div class="pending-list">
+                    {% for u in pending_users %}
+                    <article class="pending-card" data-user-id="{{ u.id }}" tabindex="0" role="button" aria-label="Review {{ u.full_name }}">
+                        <div class="pending-card-avatar purpose-avatar-{{ u.purpose_key }}">{{ u.initials }}</div>
+                        <div class="pending-card-body">
+                            <div class="pending-card-top">
+                                <h3 class="pending-card-name">{{ u.full_name }}</h3>
+                                <span class="purpose-chip purpose-chip-{{ u.purpose_key }}">{{ u.purpose }}</span>
+                            </div>
+                            <div class="pending-card-meta">
+                                <span class="user-ref">{{ u.reference_no }}</span>
+                                <span class="user-dot">·</span>
+                                <span>{{ u.email }}</span>
+                                <span class="user-dot">·</span>
+                                <span>{{ u.created_at_short }}</span>
+                            </div>
+                        </div>
+                        <span class="pending-card-cta">Review →</span>
+                    </article>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="pending-empty">
+                    <div class="pending-empty-mark">§</div>
+                    <p>Nothing to review. Every registration has been decided.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- ============================================================
+                 OTHER USERS — with filters
+                 ============================================================ -->
+            <div class="filter-bar">
+                <form method="get" class="filter-form">
+                    <div class="filter-search">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
+                            <path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                        <input type="text" name="q" value="{{ q }}" placeholder="Search by name, email, reference…">
+                    </div>
+                    <select name="status" class="filter-select">
+                        <option value="">All statuses</option>
+                        <option value="approved" {% if status_filter == "approved" %}selected{% endif %}>Approved</option>
+                        <option value="rejected" {% if status_filter == "rejected" %}selected{% endif %}>Rejected</option>
+                        <option value="cancelled" {% if status_filter == "cancelled" %}selected{% endif %}>Cancelled</option>
+                    </select>
+                    <select name="purpose" class="filter-select">
+                        <option value="">All purposes</option>
+                        <option value="visitor" {% if purpose_filter == "visitor" %}selected{% endif %}>Visitor</option>
+                        <option value="reserve" {% if purpose_filter == "reserve" %}selected{% endif %}>Reserve</option>
+                        <option value="manage" {% if purpose_filter == "manage" %}selected{% endif %}>Manage</option>
+                    </select>
+                    <button type="submit" class="btn-outline">Apply</button>
+                    {% if q or status_filter or purpose_filter %}
+                    <a href="{% url 'admin-users' %}" class="btn-reset">Reset</a>
+                    {% endif %}
+                </form>
+            </div>
+
+            <div class="panel">
+                <header class="panel-head">
+                    <div>
+                        <span class="panel-eyebrow">ALL OTHER USERS · {{ page_obj.paginator.count }} ENTRIES</span>
+                        <h2 class="panel-title">Reviewed accounts</h2>
+                    </div>
+                </header>
+
+                {% if other_users %}
+                <div class="user-list">
+                    {% for u in other_users %}
+                    <article class="user-card status-{{ u.status }} purpose-{{ u.purpose_key }}"
+                             data-user-id="{{ u.id }}" tabindex="0" role="button"
+                             aria-label="View details for {{ u.full_name }}">
+                        <div class="user-head">
+                            <div class="user-avatar purpose-avatar-{{ u.purpose_key }}">{{ u.initials }}</div>
+                            <div class="user-identity">
+                                <h3 class="user-name">{{ u.full_name }}</h3>
+                                <span class="user-meta">
+                                    <span class="user-ref">{{ u.reference_no }}</span>
+                                    <span class="user-dot">·</span>
+                                    <span class="purpose-chip purpose-chip-{{ u.purpose_key }}">{{ u.purpose }}</span>
+                                </span>
+                            </div>
+                            <span class="status-pill status-pill-{{ u.status }}">{{ u.status_label }}</span>
+                        </div>
+
+                        <div class="user-facts">
+                            <div class="fact">
+                                <span class="fact-label">Email</span>
+                                <span class="fact-value">{{ u.email }}</span>
+                            </div>
+                            <div class="fact">
+                                <span class="fact-label">Mobile</span>
+                                <span class="fact-value">{{ u.mobile|default:"—" }}</span>
+                            </div>
+                            <div class="fact">
+                                <span class="fact-label">Location</span>
+                                <span class="fact-value">{{ u.city|default:"—" }}{% if u.province %}, {{ u.province }}{% endif %}</span>
+                            </div>
+                            <div class="fact">
+                                <span class="fact-label">Registered</span>
+                                <span class="fact-value">{{ u.created_at_short }}</span>
+                            </div>
+                            {% if u.grave %}
+                            <div class="fact">
+                                <span class="fact-label">Linked grave</span>
+                                <span class="fact-value">{{ u.grave.plot_key }}</span>
+                            </div>
+                            {% endif %}
+                            {% if u.deceased %}
+                            <div class="fact">
+                                <span class="fact-label">Reserved for</span>
+                                <span class="fact-value">{{ u.deceased.plot_key }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        {% if u.reviewed_at %}
+                        <div class="user-reviewed">
+                            Reviewed {{ u.reviewed_at }}{% if u.reviewed_by %} · by {{ u.reviewed_by }}{% endif %}
+                        </div>
+                        {% endif %}
+                    </article>
+                    {% endfor %}
+                </div>
+
+                {% if page_obj.has_other_pages %}
+                <div class="pagination">
+                    {% if page_obj.has_previous %}
+                    <a href="?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if purpose_filter %}&purpose={{ purpose_filter }}{% endif %}" class="page-btn">← Previous</a>
+                    {% endif %}
+                    <span class="page-info">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                    {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}{% if q %}&q={{ q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if purpose_filter %}&purpose={{ purpose_filter }}{% endif %}" class="page-btn">Next →</a>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                {% else %}
+                <div class="empty-state">
+                    <div class="empty-mark">§</div>
+                    <h3>No accounts match the current filter.</h3>
+                    <p>Reviewed accounts appear here once they have been approved, rejected, or cancelled.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="page-foot">
+                <div class="foot-line"></div>
+                <p class="foot-note">
+                    Every entry in this register is signed by a hand. Every decision is logged.
+                </p>
+            </div>
+
+        </main>
+    </div>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+</div>
+
+<!-- ============================================================
+     USER DETAIL MODAL — with approve/reject inside
+     ============================================================ -->
+<div class="modal-overlay" id="detailModal" aria-hidden="true">
+    <div class="modal-card modal-card-detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+        <header class="modal-head">
+            <div>
+                <span class="modal-eyebrow" id="detailEyebrow">USER DETAILS</span>
+                <h2 class="modal-title" id="detailTitle"></h2>
+            </div>
+            <button type="button" class="modal-close" id="closeDetailBtn" aria-label="Close">×</button>
+        </header>
+
+        <div class="modal-body" id="detailBody"></div>
+
+        <footer class="modal-actions modal-actions-split" id="detailActions"></footer>
+    </div>
+</div>
+
+<!-- ============================================================
+     DECISION MODAL — reason entry for approve/reject/cancel
+     ============================================================ -->
+<div class="modal-overlay" id="decisionModal" aria-hidden="true">
+    <div class="modal-card modal-card-sm" role="dialog" aria-modal="true" aria-labelledby="decisionTitle">
+        <header class="modal-head">
+            <div>
+                <span class="modal-eyebrow" id="decisionEyebrow">CONFIRM</span>
+                <h2 class="modal-title" id="decisionTitle">Confirm action</h2>
+            </div>
+            <button type="button" class="modal-close" id="closeDecisionBtn" aria-label="Close">×</button>
+        </header>
+
+        <form method="post" class="modal-form" id="decisionForm">
+            {% csrf_token %}
+            <input type="hidden" name="action" id="decisionAction">
+            <input type="hidden" name="registration_id" id="decisionRegId">
+
+            <div class="modal-body">
+                <p class="decision-message" id="decisionMessage"></p>
+                <div class="form-field" style="margin-top:14px;">
+                    <label for="decisionNote" id="decisionNoteLabel">Note (optional)</label>
+                    <textarea name="review_note" id="decisionNote" rows="3" placeholder="Add a reason or comment…"></textarea>
+                </div>
+            </div>
+
+            <footer class="modal-actions">
+                <button type="button" class="btn-ghost" id="cancelDecisionBtn">Cancel</button>
+                <button type="submit" class="btn-primary" id="decisionSubmitBtn">Confirm</button>
+            </footer>
+        </form>
+    </div>
+</div>
+
+<!-- ============================================================
+     CREATE USER MODAL
+     ============================================================ -->
+<div class="modal-overlay" id="createModal" aria-hidden="true">
+    <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="createTitle">
+        <header class="modal-head">
+            <div>
+                <span class="modal-eyebrow">RECORDS OFFICE · MANUAL ENTRY</span>
+                <h2 class="modal-title" id="createTitle">Add a new user</h2>
+            </div>
+            <button type="button" class="modal-close" id="closeCreateBtn" aria-label="Close">×</button>
+        </header>
+
+        <form method="post" class="modal-form" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create">
+
+            <div class="modal-body">
+                <div class="form-section">
+                    <span class="form-section-label">PURPOSE</span>
+                    <div class="purpose-cards">
+                        <label class="purpose-card">
+                            <input type="radio" name="purpose" value="visitor" checked>
+                            <span class="purpose-card-inner">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                    <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/>
+                                    <path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                </svg>
+                                <strong>Visitor</strong>
+                                <span>Records lookup only</span>
+                            </span>
+                        </label>
+                        <label class="purpose-card">
+                            <input type="radio" name="purpose" value="reserve">
+                            <span class="purpose-card-inner">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" stroke="currentColor" stroke-width="1.8"/>
+                                </svg>
+                                <strong>Reserve</strong>
+                                <span>Reserve a plot</span>
+                            </span>
+                        </label>
+                        <label class="purpose-card">
+                            <input type="radio" name="purpose" value="manage">
+                            <span class="purpose-card-inner">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                                <strong>Manage</strong>
+                                <span>Manage a family grave</span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <span class="form-section-label">IDENTITY</span>
+                    <div class="form-row">
+                        <div class="form-field"><label>First name *</label><input type="text" name="first_name" required></div>
+                        <div class="form-field"><label>Middle name</label><input type="text" name="middle_name"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-field"><label>Last name *</label><input type="text" name="last_name" required></div>
+                        <div class="form-field"><label>Suffix</label><input type="text" name="suffix" placeholder="Jr., Sr., III"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-field"><label>Birth date</label><input type="date" name="birth_date"></div>
+                        <div class="form-field">
+                            <label>Sex</label>
+                            <select name="sex">
+                                {% for v, l in sex_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label>Civil status</label>
+                            <select name="civil_status">
+                                <option value="">—</option>
+                                {% for v, l in civil_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-field"><label>Nationality</label><input type="text" name="nationality" placeholder="Filipino"></div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <span class="form-section-label">CONTACT</span>
+                    <div class="form-row">
+                        <div class="form-field"><label>Email *</label><input type="email" name="email" required></div>
+                        <div class="form-field"><label>Mobile</label><input type="text" name="mobile" placeholder="9XX XXX XXXX" maxlength="12"></div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <span class="form-section-label">ADDRESS (optional)</span>
+                    <div class="form-row">
+                        <div class="form-field"><label>Street</label><input type="text" name="street"></div>
+                        <div class="form-field"><label>Barangay</label><input type="text" name="barangay"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-field"><label>City</label><input type="text" name="city"></div>
+                        <div class="form-field"><label>Province</label><input type="text" name="province"></div>
+                        <div class="form-field"><label>Zip</label><input type="text" name="zip_code" maxlength="4"></div>
+                    </div>
+                </div>
+
+                <div class="form-section" data-requires="reserve manage">
+                    <span class="form-section-label">GOVERNMENT ID</span>
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label>ID type</label>
+                            <select name="id_type">
+                                <option value="">—</option>
+                                {% for v, l in id_type_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-field"><label>ID number</label><input type="text" name="id_number"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-field"><label>ID photo (front)</label><input type="file" name="id_front_image" accept="image/*"></div>
+                        <div class="form-field"><label>Selfie with ID</label><input type="file" name="selfie_image" accept="image/*"></div>
+                    </div>
+                </div>
+
+                <div class="form-section" data-requires="reserve">
+                    <span class="form-section-label">RESERVATION DETAILS</span>
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label>Reservation is for</label>
+                            <select name="reserve_for">
+                                {% for v, l in reserve_for_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label>Preferred cluster</label>
+                            <select name="preferred_cluster">
+                                {% for v, l in cluster_pref_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-field"><label>Number of plots</label><input type="number" name="num_plots" min="1" max="5" value="1"></div>
+                        <div class="form-field">
+                            <label>Payment method</label>
+                            <select name="payment_method">
+                                <option value="">—</option>
+                                {% for v, l in payment_method_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label>Relationship to deceased</label>
+                            <select name="relationship">
+                                <option value="">—</option>
+                                {% for v, l in relation_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-field"><label>Deceased record ID</label><input type="number" name="deceased_id" placeholder="MemorialRecord ID"></div>
+                    </div>
+                    <div class="form-field"><label>Notes</label><textarea name="reservation_notes" rows="2"></textarea></div>
+                </div>
+
+                <div class="form-section" data-requires="manage">
+                    <span class="form-section-label">MANAGE GRAVE — LINKED RECORD</span>
+                    <div class="form-row">
+                        <div class="form-field"><label>Grave record ID</label><input type="number" name="grave_id" placeholder="MemorialRecord ID"></div>
+                        <div class="form-field">
+                            <label>Relationship</label>
+                            <select name="relationship">
+                                <option value="">—</option>
+                                {% for v, l in relation_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section" data-requires="manage">
+                    <span class="form-section-label">PROOF OF RELATIONSHIP</span>
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label>Document type</label>
+                            <select name="proof_doc_type">
+                                <option value="">—</option>
+                                {% for v, l in proof_doc_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-field"><label>Your name on the doc</label><input type="text" name="proof_name_on_doc"></div>
+                    </div>
+                    <div class="form-field"><label>Proof document</label><input type="file" name="proof_document" accept="image/*,application/pdf"></div>
+                </div>
+
+                <div class="form-section">
+                    <span class="form-section-label">PASSWORD</span>
+                    <div class="form-field">
+                        <label>Temporary password (min. 8 characters) *</label>
+                        <input type="password" name="password" required minlength="8">
+                    </div>
+                </div>
+            </div>
+
+            <footer class="modal-actions">
+                <button type="button" class="btn-ghost" id="cancelCreateBtn">Cancel</button>
+                <button type="submit" class="btn-primary">Create user</button>
+            </footer>
+        </form>
+    </div>
+</div>
+
+{{ users_detail_json|json_script:"users-detail-data" }}
+
+<script src="{% static 'js/admin-users.js' %}"></script>
+</body>
+</html>

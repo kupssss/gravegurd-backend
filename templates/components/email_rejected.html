@@ -1,0 +1,85 @@
+{% extends "components/email_base.html" %}
+
+{% block title %}Update on your GraveGuard registration{% endblock %}
+
+{% block accent_color %}#b83a2e{% endblock %}
+{% block hero_bg %}#fdf3f1{% endblock %}
+{% block hero_eyebrow_color %}#b83a2e{% endblock %}
+{% block hero_eyebrow %}REGISTRATION UPDATE{% endblock %}
+
+{% block hero_title %}
+Thank you for reaching out, {{ first_name|default:"friend" }}.
+{% endblock %}
+
+{% block hero_subtitle %}
+The records office has reviewed your registration.
+{% endblock %}
+
+{% block body %}
+<p style="margin:0 0 18px;font-size:16px;line-height:1.7;color:#1f2328;">
+Dear <strong>{{ first_name|default:"friend" }}</strong>,
+</p>
+
+<p style="margin:0 0 20px;font-size:16px;line-height:1.7;color:#1f2328;">
+Thank you for taking the time to register with GraveGuard. After careful review,
+the records office is unable to approve your
+{% if purpose_label %}<strong>{{ purpose_label|lower }}</strong> registration{% else %}registration{% endif %}
+at this time.
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fdf3f1" style="background-color:#fdf3f1;border-left:5px solid #b83a2e;border-radius:6px;margin:28px 0;">
+<tr>
+<td style="padding:22px 26px;">
+<div style="font-size:10px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:#3a4048;margin-bottom:8px;">
+YOUR REFERENCE NUMBER
+</div>
+<div style="font-family:'Courier New',monospace;font-size:22px;font-weight:700;color:#1a2742;letter-spacing:2px;margin-bottom:18px;">
+{{ reference_no }}
+</div>
+{% if review_note %}
+<div style="font-size:10px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:#3a4048;margin-bottom:8px;">
+REASON FROM THE RECORDS OFFICE
+</div>
+<div style="font-size:15px;color:#1f2328;line-height:1.6;padding:12px 16px;background-color:#ffffff;border-radius:4px;border:1px solid #f0c8c2;">
+{{ review_note }}
+</div>
+{% endif %}
+</td>
+</tr>
+</table>
+
+<p style="margin:0 0 14px;font-size:16px;line-height:1.7;color:#1f2328;font-weight:700;">
+This is not the end of the road. You can still:
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
+<tr>
+<td style="padding:8px 0;font-size:15px;line-height:1.6;color:#1f2328;">
+<span style="display:inline-block;width:10px;height:10px;background-color:#b83a2e;border-radius:50%;margin-right:14px;vertical-align:middle;"></span>
+<strong>Re-register</strong> with clearer or updated documents.
+</td>
+</tr>
+<tr>
+<td style="padding:8px 0;font-size:15px;line-height:1.6;color:#1f2328;">
+<span style="display:inline-block;width:10px;height:10px;background-color:#b83a2e;border-radius:50%;margin-right:14px;vertical-align:middle;"></span>
+<strong>Visit the records office</strong> in person to discuss your registration.
+</td>
+</tr>
+<tr>
+<td style="padding:8px 0;font-size:15px;line-height:1.6;color:#1f2328;">
+<span style="display:inline-block;width:10px;height:10px;background-color:#b83a2e;border-radius:50%;margin-right:14px;vertical-align:middle;"></span>
+<strong>Reply to this email</strong> if you have questions or want to appeal the decision.
+</td>
+</tr>
+</table>
+
+<p style="margin:0 0 8px;font-size:16px;line-height:1.7;color:#1f2328;">
+We thank you for your understanding, and we wish you and your family well.
+</p>
+
+<p style="margin:28px 0 0;font-size:16px;line-height:1.7;color:#1f2328;">
+Sincerely,<br>
+<strong>The Records Office</strong><br>
+<span style="color:#5a6169;">Manila South Cemetery</span>
+</p>
+{% endblock %}

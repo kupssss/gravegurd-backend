@@ -1,0 +1,1139 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics | GraveGuard — Manila South Cemetery</title>
+    <meta name="description" content="Analytics dashboard for Manila South Cemetery records office.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="{% static 'images/logo.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/admin-analytics.css' %}">
+    <link rel="stylesheet" href="{% static 'css/admin-analytics-extra.css' %}">
+    <link rel="stylesheet" href="{% static 'css/admin-analytics-predictive.css' %}">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<div class="app-shell">
+
+    <!-- ============ SIDEBAR ============ -->
+    <aside class="sidebar" id="sidebar">
+
+        <a href="{% url 'admin-homepage' %}" class="sidebar-brand">
+            <div class="brand-mark">
+                <img src="{% static 'images/logo.png' %}" alt="Manila South Cemetery"
+                     onerror="this.style.display='none'; this.parentNode.classList.add('brand-mark-fallback');">
+            </div>
+            <div class="brand-text">
+                <span class="brand-title">Manila South</span>
+                <span class="brand-sub">CEMETERY</span>
+            </div>
+        </a>
+
+        <div class="sidebar-staff">
+            <div class="staff-avatar">
+                {% if admin %}{{ admin.first_name|slice:":1" }}{{ admin.last_name|slice:":1" }}{% else %}GU{% endif %}
+            </div>
+            <div class="staff-info">
+                <span class="staff-role">{% if admin %}{{ admin.get_role_display }}{% else %}Guest{% endif %}</span>
+                <span class="staff-name">{% if admin %}{{ admin.full_name }}{% else %}Not signed in{% endif %}</span>
+            </div>
+            <span class="staff-status" title="Signed in"></span>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="sidebar-nav-label">MAIN</div>
+
+            <a href="{% url 'admin-homepage' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 11l9-8 9 8M5 9v11h5v-7h4v7h5V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Overview</span>
+            </a>
+
+            <a href="{% url 'admin-analytics' %}" class="sidebar-link active">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Analytics</span>
+            </a>
+
+            <a href="{% url 'admin-payments' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="6" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M3 10h18M7 15h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Payments</span>
+            </a>
+
+            <a href="{% url 'admin-vacancy' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 9l9-6 9 6v11a1 1 0 01-1 1H4a1 1 0 01-1-1V9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 21V12h6v9" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                </svg>
+                <span>Vacancy</span>
+            </a>
+
+            <div class="sidebar-nav-label">RECORDS</div>
+
+            <a href="{% url 'admin-users' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="9" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M2 21c0-4 3-6 7-6s7 2 7 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    <circle cx="18" cy="9" r="3" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M15 21c0-2.5 1.8-4 4-4s4 1.5 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Users</span>
+            </a>
+
+            <a href="{% url 'admin-graves' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Graves</span>
+            </a>
+
+            <a href="{% url 'admin-messages' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin-messages' %}active{% endif %}">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Messages</span>
+            </a>
+
+
+            <div class="sidebar-nav-label">ADMINISTRATION</div>
+
+            <a href="{% url 'admin-admins' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M4 21c0-4 3.5-6 8-6s8 2 8 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Admins</span>
+            </a>
+
+            <a href="{% url 'admin-logs' %}" class="sidebar-link">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span>Logs</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-foot">
+            <a href="{% url 'home' %}" class="sidebar-back">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Public site
+            </a>
+            <a href="{% url 'admin-logout' %}" class="sidebar-signout">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Sign out
+            </a>
+        </div>
+    </aside>
+
+    <!-- ============ MAIN ============ -->
+    <div class="main-area">
+
+        <header class="topbar">
+            <div class="topbar-inner">
+                <div class="topbar-left">
+                    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+                        <span></span><span></span><span></span>
+                    </button>
+                    <div class="topbar-path">
+                        <span class="path-muted">Records Office</span>
+                        <span class="path-sep">/</span>
+                        <span class="path-current">Analytics</span>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <span class="topbar-date" id="topbarDate"></span>
+                    <span class="topbar-sep">|</span>
+                    <span class="topbar-time" id="topbarTime"></span>
+                </div>
+            </div>
+        </header>
+
+        <main class="page">
+
+            <!-- Page head -->
+            <div class="page-head">
+                <div class="page-head-left">
+                    <span class="page-eyebrow">RECORDS OFFICE · PREDICTIVE PAYMENT ANALYTICS</span>
+                    <h1 class="page-title">The instrument <em>panel.</em></h1>
+                    <p class="page-desc">
+                        Predictive payment analytics come first: what the leases are expected to bring in,
+                        where collections are heading, and which leases need an early follow-up.
+                        Live record readings follow further down.
+                        Numbers fill in as records do.
+                    </p>
+                </div>
+                <div class="page-head-actions">
+                    <div class="page-jump">
+                        <a href="#predictive" class="page-jump-link is-primary">Predictive analytics</a>
+                        <a href="#record-analytics" class="page-jump-link">Record analytics</a>
+                    </div>
+                    <button type="button" id="downloadAllBtn" class="btn-download">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"
+                                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        Download Excel
+                    </button>
+                </div>
+            </div>
+
+
+            <!-- ============================================================
+                 1. PREDICTIVE PAYMENT ANALYTICS  (main feature)
+                 ============================================================ -->
+            <section id="predictive" class="pred-hero">
+                <div class="pred-hero-badge"><span class="pulse-dot"></span>MAIN FEATURE</div>
+                <span class="page-eyebrow">PREDICTIVE PAYMENT ANALYTICS</span>
+                <h2 class="pred-title">Looking <em>ahead.</em></h2>
+                <p class="pred-desc">
+                    Three readings built from the records already in the system. The scores are a guide
+                    for staff follow-up. People make every decision.
+                </p>
+
+                <div class="pred-steps">
+                    <div class="pred-step">
+                        <span class="pred-step-num">1</span>
+                        <h3>Money on the way</h3>
+                        <p>How much renewal income the lease end dates are expected to bring in.</p>
+                    </div>
+                    <div class="pred-step">
+                        <span class="pred-step-num">2</span>
+                        <h3>Where collections are heading</h3>
+                        <p>The past 12 months of collections, and an estimate of the next 6.</p>
+                    </div>
+                    <div class="pred-step">
+                        <span class="pred-step-num">3</span>
+                        <h3>Who may need a reminder</h3>
+                        <p>A risk score that ranks the leases most worth an early, friendly follow-up.</p>
+                    </div>
+                </div>
+
+                <div class="pred-disclaimer">
+                    <strong>Predictions only.</strong>
+                    These numbers are estimates from patterns in the records. They do not judge any family's
+                    ability, capability, or willingness to pay, and they never decide anything about a grave.
+                </div>
+            </section>
+
+            {% if not pred_has_records %}
+            <div class="panel">
+                <div class="chart-frame">
+                    <div class="chart-empty">
+                        <span class="chart-empty-mark">§</span>
+                        <p>
+                            No occupied or reserved records with a readable death date yet.
+                            Once records are entered, the forecasts and risk scores appear here.
+                        </p>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+
+            <!-- Summary counters -->
+            <div class="counter-row">
+                <div class="counter counter-lively">
+                    <div class="counter-label">Expected renewals · next 12 months</div>
+                    <div class="counter-value is-money" data-count="{{ renewal_forecast.totals12.expected|stringformat:'.0f' }}" data-prefix="₱">₱{{ renewal_forecast.totals12.expected|floatformat:"0g" }}</div>
+                    <div class="counter-foot">{{ renewal_forecast.totals12.count }} lease{{ renewal_forecast.totals12.count|pluralize }} ending</div>
+                </div>
+                <div class="counter counter-lively">
+                    <div class="counter-label">Outstanding now</div>
+                    <div class="counter-value is-money" data-count="{{ renewal_forecast.outstanding.amount|stringformat:'.0f' }}" data-prefix="₱">₱{{ renewal_forecast.outstanding.amount|floatformat:"0g" }}</div>
+                    <div class="counter-foot">{{ renewal_forecast.outstanding.count }} unpaid lease{{ renewal_forecast.outstanding.count|pluralize }}</div>
+                </div>
+                <div class="counter counter-lively">
+                    <div class="counter-label">High-risk leases</div>
+                    <div class="counter-value" data-count="{{ risk_summary.high }}">{{ risk_summary.high }}</div>
+                    <div class="counter-foot">of {{ risk_summary.total }} scored</div>
+                </div>
+                <div class="counter counter-lively">
+                    <div class="counter-label">Trend forecast error</div>
+                    <div class="counter-value">{% if forecast_accuracy.wape_pct is not None %}{{ forecast_accuracy.wape_pct }}%{% else %}—{% endif %}</div>
+                    <div class="counter-foot">{% if forecast_accuracy.usable %}back-tested, {{ forecast_accuracy.method_label }}{% else %}needs {{ forecast_info.months_needed }}+ months of payments{% endif %}</div>
+                </div>
+            </div>
+
+            <div class="download-row">
+                <button type="button" id="downloadPredictiveBtn" class="btn-download btn-download-sm">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"
+                              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Export predictive data
+                </button>
+            </div>
+
+            <!-- ============ Trend forecast chart ============ -->
+            <div class="panel chart-panel">
+                <header class="panel-head">
+                    <div>
+                        <span class="panel-eyebrow">FORECAST · COLLECTIONS TREND</span>
+                        <h2 class="panel-title">Money collected each month: the past 12 and the next 6</h2>
+                    </div>
+                    <div class="panel-legend">
+                        <span class="legend-item"><span class="legend-mark" style="background: var(--navy);"></span>Actual</span>
+                        <span class="legend-item"><span class="legend-mark" style="background: var(--accent-red);"></span>Forecast</span>
+                    </div>
+                </header>
+
+                <div class="howto">
+                    <div class="howto-item">
+                        <span class="howto-icon howto-solid"></span>
+                        <p><strong>Solid line = what was really collected.</strong>
+                           Each point is one calendar month, from {{ forecast_info.hist_first }} to {{ forecast_info.hist_last }}.</p>
+                    </div>
+                    <div class="howto-item">
+                        <span class="howto-icon howto-dashed"></span>
+                        <p><strong>Dashed line = estimate for the future.</strong>
+                           It covers {{ forecast_info.first }} to {{ forecast_info.last }}.</p>
+                    </div>
+                    <div class="howto-item">
+                        <span class="howto-icon howto-hover"></span>
+                        <p><strong>Hover over any month</strong> to see its exact amount, number of payments,
+                           and how it compares with the month before.</p>
+                    </div>
+                </div>
+
+                <div class="chart-frame">
+                    <div class="chart-stage" data-tip-stage>
+                        <svg class="area-chart" viewBox="0 0 800 240" preserveAspectRatio="none" aria-hidden="true">
+                            <g class="chart-grid">
+                                {% for y in forecast_chart.y_labels %}
+                                <line x1="60" y1="{{ y.y }}" x2="780" y2="{{ y.y }}" />
+                                {% endfor %}
+                            </g>
+
+                            <g class="chart-y-labels">
+                                {% for y in forecast_chart.y_labels %}
+                                <text x="54" y="{{ y.ty }}" text-anchor="end">{{ y.label }}</text>
+                                {% endfor %}
+                            </g>
+
+                            {% if forecast_chart.has_forecast %}
+                            <rect class="fc-region" x="{{ forecast_chart.split_x }}" y="40" width="{{ forecast_chart.region_w }}" height="180" />
+                            <line class="fc-split" x1="{{ forecast_chart.split_x }}" y1="40" x2="{{ forecast_chart.split_x }}" y2="220" />
+                            {% endif %}
+
+                            {% if forecast_chart.has_actual_line %}
+                            <path class="fc-actual" d="{{ forecast_chart.actual }}" pathLength="1" fill="none" />
+                            {% endif %}
+                            {% if forecast_chart.has_forecast %}
+                            <path class="fc-forecast" d="{{ forecast_chart.forecast }}" fill="none" />
+                            {% endif %}
+
+                            <g class="chart-x-labels">
+                                {% for lbl in forecast_chart.x_labels %}
+                                <text x="{{ lbl.x }}" y="236" text-anchor="middle">{{ lbl.label }}</text>
+                                {% endfor %}
+                            </g>
+                        </svg>
+
+                        <div class="region-tags" aria-hidden="true">
+                            <span class="region-tag region-actual">◀ Actual · past 12 months</span>
+                            {% if forecast_chart.has_forecast %}
+                            <span class="region-tag region-forecast"style="left: {{ forecast_chart.split_pct }}%;">Forecast · next 6 months ▶</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="hover-layer">
+                            {% for p in forecast_chart.points %}
+                            <div class="hover-col" tabindex="0"style="left: {{ p.left_pct }}%; width: {{ p.w_pct }}%;"
+                                 data-title="{{ p.title }}"
+                                 data-badge="{{ p.badge }}"
+                                 data-badge-class="{{ p.badge_class }}"
+                                 data-rows="{{ p.rows_json }}"
+                                 data-note="{{ p.note }}"
+                                 data-ypct="{{ p.y_pct }}">
+                                <span class="hover-dot {{ p.badge_class }}"style="top: {{ p.y_pct }}%;"></span>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="chart-tip" role="status" aria-live="polite"></div>
+                    </div>
+
+                    {% if not forecast_chart.has_history and not forecast_chart.has_forecast %}
+                    <div class="chart-empty">
+                        <span class="chart-empty-mark">§</span>
+                        <p>No payments in the last 12 complete months, so there is no trend to draw yet.</p>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="fc-status fc-status-{{ forecast_info.source }}">
+                    {% if forecast_info.source == "trend" %}
+                        <strong>Why the dashed line looks like this.</strong>
+                        The system tried several simple methods on the past months and kept the one that
+                        guessed the most recent months best: <strong>{{ forecast_accuracy.method_label }}</strong>.
+                        {{ forecast_accuracy.note }}
+                        On those test months it was off by about <strong>{{ forecast_accuracy.wape_pct }}%</strong>.
+                        Projected total for {{ forecast_info.first }} to {{ forecast_info.last }}:
+                        <strong>₱{{ forecast_info.total|floatformat:"0g" }}</strong>.
+                    {% elif forecast_info.source == "schedule" %}
+                        <strong>Why the dashed line is based on lease dates.</strong>
+                        A trend forecast needs payments in at least {{ forecast_info.months_needed }} of the last 12 months.
+                        Only <strong>{{ forecast_info.months_with_payments }}</strong> month{{ forecast_info.months_with_payments|pluralize }}
+                        so far {{ forecast_info.months_with_payments|pluralize:"has,have" }} payments, so a statistical trend would be a guess.
+                        Instead, the dashed line adds up the <em>expected</em> renewal fees of the leases that end in
+                        each month (see the next chart for how that is worked out).
+                        Projected total for {{ forecast_info.first }} to {{ forecast_info.last }}:
+                        <strong>₱{{ forecast_info.total|floatformat:"0g" }}</strong>.
+                        {{ forecast_accuracy.note }}
+                    {% else %}
+                        <strong>Why there is no dashed line yet.</strong>
+                        A trend forecast needs payments in at least {{ forecast_info.months_needed }} of the last 12 months
+                        (only {{ forecast_info.months_with_payments }} so far), and no lease with a paid term ends
+                        in the next 6 months, so there is nothing to project.
+                        {{ forecast_accuracy.note }}
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- ============ Renewal income forecast ============ -->
+            <div class="panel chart-panel">
+                <header class="panel-head">
+                    <div>
+                        <span class="panel-eyebrow">FORECAST · LEASES COMING DUE</span>
+                        <h2 class="panel-title">Renewal income expected over the next 24 months</h2>
+                    </div>
+                    <div class="panel-legend">
+                        <span class="legend-item"><span class="legend-mark" style="background: rgba(232,201,160,0.9);"></span>Everyone pays</span>
+                        <span class="legend-item"><span class="legend-mark" style="background: var(--accent-red);"></span>Expected</span>
+                        <span class="legend-item"><span class="legend-mark" style="background: var(--navy);"></span>Conservative</span>
+                    </div>
+                </header>
+
+                <p class="scenario-lead">
+                    Every lease lasts 5 years, and the renewal fee is normally <strong>₱5,000</strong>.
+                    When a lease ends, the family is asked to renew. Nobody can know in advance who will,
+                    so the chart shows three ways of looking at the same leases.
+                </p>
+
+                <div class="scenario-cards">
+                    <div class="scenario-card scenario-best">
+                        <span class="scenario-swatch" style="background: rgba(232,201,160,0.9);"></span>
+                        <h3>Everyone pays</h3>
+                        <p class="scenario-tag">Best case</p>
+                        <p>Every family whose lease ends renews and pays the full fee.
+                           It is simply <em>number of leases × fee</em>, so it is always a multiple of ₱5,000.</p>
+                    </div>
+                    <div class="scenario-card scenario-exp">
+                        <span class="scenario-swatch" style="background: var(--accent-red);"></span>
+                        <h3>Expected</h3>
+                        <p class="scenario-tag">Most likely</p>
+                        <p>The fee multiplied by a realistic chance that each family renews, based on the lease's
+                           risk level: <strong>Low 95%, Medium 80%, High 50%</strong>.
+                           A High-risk lease counts as ₱2,500, not ₱5,000.</p>
+                    </div>
+                    <div class="scenario-card scenario-con">
+                        <span class="scenario-swatch" style="background: var(--navy);"></span>
+                        <h3>Conservative</h3>
+                        <p class="scenario-tag">Cautious plan</p>
+                        <p>The same as Expected, but every chance is lowered by 15 points
+                           (Low 80%, Medium 65%, High 35%). Use it for budgets that should not depend on good luck.</p>
+                    </div>
+                </div>
+
+                {% if renewal_example %}
+                <div class="scenario-example">
+                    <span class="scenario-example-label">Worked example · {{ renewal_example.month }}</span>
+                    <p>
+                        <strong>{{ renewal_example.count }}</strong> lease{{ renewal_example.count|pluralize }} end{{ renewal_example.count|pluralize:"s," }}
+                        in {{ renewal_example.month }}.
+                        If everyone pays, the office collects <strong>₱{{ renewal_example.optimistic|floatformat:"0g" }}</strong>.
+                        The expected amount is <strong>₱{{ renewal_example.expected|floatformat:"0g" }}</strong>,
+                        and the cautious figure is <strong>₱{{ renewal_example.conservative|floatformat:"0g" }}</strong>.
+                    </p>
+                </div>
+                {% endif %}
+
+                <div class="chart-frame">
+                    <div class="chart-stage" data-tip-stage>
+                        <svg class="area-chart" viewBox="0 0 800 240" preserveAspectRatio="none" aria-hidden="true">
+                            <g class="chart-grid">
+                                {% for y in renewal_chart.y_labels %}
+                                <line x1="60" y1="{{ y.y }}" x2="780" y2="{{ y.y }}" />
+                                {% endfor %}
+                            </g>
+
+                            <g class="chart-y-labels">
+                                {% for y in renewal_chart.y_labels %}
+                                <text x="54" y="{{ y.ty }}" text-anchor="end">{{ y.label }}</text>
+                                {% endfor %}
+                            </g>
+
+                            <g>
+                                {% for bar in renewal_chart.bars %}
+                                <rect class="bar-opt" style="--i: {{ forloop.counter0 }};" x="{{ bar.x }}" y="{{ bar.opt_y }}" width="{{ bar.w }}" height="{{ bar.opt_h }}" />
+                                <rect class="bar-exp" style="--i: {{ forloop.counter0 }};" x="{{ bar.x }}" y="{{ bar.exp_y }}" width="{{ bar.w }}" height="{{ bar.exp_h }}" />
+                                <rect class="bar-con" style="--i: {{ forloop.counter0 }};" x="{{ bar.x }}" y="{{ bar.con_y }}" width="{{ bar.w }}" height="{{ bar.con_h }}" />
+                                {% endfor %}
+                            </g>
+
+                            <g class="chart-x-labels">
+                                {% for lbl in renewal_chart.x_labels %}
+                                <text x="{{ lbl.x }}" y="236" text-anchor="middle">{{ lbl.label }}</text>
+                                {% endfor %}
+                            </g>
+                        </svg>
+
+                        <div class="hover-layer">
+                            {% for bar in renewal_chart.bars %}
+                            <div class="hover-col is-bars" tabindex="0"style="left: {{ bar.left_pct }}%; width: {{ bar.w_pct }}%;"
+                                 data-title="{{ bar.title }}"
+                                 data-badge="Leases coming due"
+                                 data-badge-class="is-forecast"
+                                 data-rows="{{ bar.rows_json }}"
+                                 data-note="{{ bar.note }}"
+                                 data-ypct="{{ bar.y_pct }}"></div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="chart-tip" role="status" aria-live="polite"></div>
+                    </div>
+
+                    {% if not renewal_chart.has_data %}
+                    <div class="chart-empty">
+                        <span class="chart-empty-mark">§</span>
+                        <p>No paid leases are due to end in the next 24 months.</p>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="scenario-wrap">
+                    <table class="scenario-table">
+                        <thead>
+                            <tr>
+                                <th>Period</th>
+                                <th>Leases ending</th>
+                                <th class="num">Conservative</th>
+                                <th class="num">Expected</th>
+                                <th class="num">Everyone pays</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Next 12 months<small class="period-dates">{{ renewal_periods.p12 }}</small></td>
+                                <td>{{ renewal_forecast.totals12.count }}</td>
+                                <td class="num">₱{{ renewal_forecast.totals12.conservative|floatformat:"0g" }}</td>
+                                <td class="num strong">₱{{ renewal_forecast.totals12.expected|floatformat:"0g" }}</td>
+                                <td class="num">₱{{ renewal_forecast.totals12.optimistic|floatformat:"0g" }}</td>
+                            </tr>
+                            <tr>
+                                <td>Next 24 months<small class="period-dates">{{ renewal_periods.p24 }}</small></td>
+                                <td>{{ renewal_forecast.totals24.count }}</td>
+                                <td class="num">₱{{ renewal_forecast.totals24.conservative|floatformat:"0g" }}</td>
+                                <td class="num strong">₱{{ renewal_forecast.totals24.expected|floatformat:"0g" }}</td>
+                                <td class="num">₱{{ renewal_forecast.totals24.optimistic|floatformat:"0g" }}</td>
+                            </tr>
+                            <tr class="row-outstanding">
+                                <td>Outstanding now<small class="period-dates">as of {{ today_label }}</small></td>
+                                <td>{{ renewal_forecast.outstanding.count }}</td>
+                                <td class="num">—</td>
+                                <td class="num strong">₱{{ renewal_forecast.outstanding.expected|floatformat:"0g" }}</td>
+                                <td class="num">₱{{ renewal_forecast.outstanding.amount|floatformat:"0g" }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="pred-note">
+                    <strong>Why the Expected and Conservative amounts are not round multiples of ₱5,000.</strong>
+                    They are averages that already include the chance that some families will not renew, so they are
+                    planning figures, not bills or promises. Amounts are shown in whole pesos.
+                    The renewal chances are starting assumptions. They will be replaced by measured rates once
+                    enough lease outcomes are logged.
+                </p>
+            </div>
+
+            <!-- ============ Risk distribution + top 10 ============ -->
+            <div class="panel">
+                <header class="panel-head">
+                    <div>
+                        <span class="panel-eyebrow">RISK · LEASE RENEWAL</span>
+                        <h2 class="panel-title">The 10 leases most worth an early follow-up</h2>
+                    </div>
+                </header>
+
+                <div class="risk-warning">
+                    <span class="risk-warning-mark">!</span>
+                    <p><strong>This is a prediction, not a judgment.</strong>
+                       The score does not measure whether a family is able or capable of paying, and it says
+                       nothing about the family. It is a reminder list for staff.
+                       Select <em>View details</em> to see exactly why a lease was chosen.</p>
+                </div>
+
+                <div class="risk-summary">
+                    <div class="risk-bar" role="img" aria-label="Risk distribution">
+                        <span class="risk-seg risk-seg-high"style="width: {{ risk_summary.high_pct }}%"></span>
+                        <span class="risk-seg risk-seg-medium"style="width: {{ risk_summary.medium_pct }}%"></span>
+                        <span class="risk-seg risk-seg-low"style="width: {{ risk_summary.low_pct }}%"></span>
+                    </div>
+                    <div class="risk-legend">
+                        <span><i class="dot dot-high"></i><strong>{{ risk_summary.high }}</strong> High (60 and above)</span>
+                        <span><i class="dot dot-medium"></i><strong>{{ risk_summary.medium }}</strong> Medium (30 to 59)</span>
+                        <span><i class="dot dot-low"></i><strong>{{ risk_summary.low }}</strong> Low (below 30)</span>
+                    </div>
+                </div>
+
+                {% if risk_rows %}
+                <div class="watch-wrap">
+                    <table class="watch-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Plot</th>
+                                <th>Name</th>
+                                <th>Lease</th>
+                                <th>Lease ends</th>
+                                <th class="num">Fee</th>
+                                <th>Risk score</th>
+                                <th>Main reasons</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in risk_rows %}
+                            <tr class="risk-row">
+                                <td class="rank">{{ r.rank }}</td>
+                                <td class="mono">{{ r.plot_key }}</td>
+                                <td>{{ r.name|default:"—" }}</td>
+                                <td>{{ r.term_label }}</td>
+                                <td>
+                                    <strong class="due-date{% if r.overdue %} is-overdue{% endif %}">{{ r.due_date|default:"—" }}</strong>
+                                    <small class="due-text">{{ r.due_text }}</small>
+                                </td>
+                                <td class="num">₱{{ r.amount_due|floatformat:"0g" }}</td>
+                                <td>
+                                    <span class="risk-badge risk-{{ r.level }}">{{ r.level|title }} · {{ r.score }}</span>
+                                    <span class="risk-mini" aria-hidden="true"><i class="risk-mini-fill risk-{{ r.level }}"style="width: {{ r.score }}%;"></i></span>
+                                </td>
+                                <td class="why">
+                                    {% for t in r.top_reasons %}<span class="why-chip" {% if t.plain %}title="{{ t.plain }}"{% endif %}>{{ t.text }}</span>{% empty %}<span class="why-none">No single sign stands out.</span>{% endfor %}
+                                    {% if r.more_reasons %}<span class="why-more">+{{ r.more_reasons }} more</span>{% endif %}
+                                    {% if not r.is_watch %}<span class="why-filler">Shown to fill the top 10</span>{% endif %}
+                                </td>
+                                <td><button type="button" class="watch-link btn-risk-open js-risk-open" data-plot="{{ r.plot_key }}">View details</button></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="pred-note">
+                    Showing the {{ risk_rows|length }} highest-scoring lease{{ risk_rows|length|pluralize }}.
+                    {% if watch_count < risk_rows|length %}
+                    Only {{ watch_count }} meet the watch rule (Medium or High risk, and unpaid or due within a year),
+                    so lower-scoring leases fill the rest of the list.
+                    {% else %}
+                    All of them are Medium or High risk and are unpaid or due within a year.
+                    {% endif %}
+                    This is a list for staff to follow up with the family. It is not a removal list:
+                    any removal follows the cemetery's policy and notice period.
+                </p>
+                {% else %}
+                <div class="chart-frame chart-frame-sm">
+                    <div class="chart-empty chart-empty-sm">
+                        <span class="chart-empty-mark">§</span>
+                        <p>No leases have been scored yet.</p>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- How the score works -->
+            <div class="panel">
+                <header class="panel-head">
+                    <div>
+                        <span class="panel-eyebrow">METHOD · TRANSPARENT SCORING</span>
+                        <h2 class="panel-title">How the risk score is worked out</h2>
+                    </div>
+                </header>
+
+                <div class="method-wrap">
+                    <table class="scenario-table">
+                        <thead>
+                            <tr><th>Signal</th><th class="num">Points</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for rule, pts in risk_rules %}
+                            <tr><td>{{ rule }}</td><td class="num">{{ pts }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <p class="pred-note">
+                        Points are added up (maximum 100). A score of 60 or more is High, 30 to 59 is
+                        Medium, and below 30 is Low. Upkeep signs come from plot inspections
+                        (cleanliness, flowers or candles, plaque condition) and show how engaged a family is.
+                        They do not measure whether a family can afford to pay.
+                        All weights are starting assumptions kept in one settings block, and are meant to be
+                        checked against real outcomes as the records grow.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Data readiness -->
+            <div class="panel">
+                <header class="panel-head">
+                    <div>
+                        <span class="panel-eyebrow">DATA READINESS</span>
+                        <h2 class="panel-title">What the predictions rest on</h2>
+                    </div>
+                </header>
+
+                <div class="meter-list">
+                    <div class="meter-row">
+                        <span class="meter-num">A</span>
+                        <div class="meter-body">
+                            <h4>Records scored</h4>
+                            <p>{{ readiness.analysed }} occupied or reserved record{{ readiness.analysed|pluralize }} with a readable death date.
+                               {% if readiness.excluded_no_date %}{{ readiness.excluded_no_date }} left out because the death date is missing or unreadable.{% endif %}</p>
+                        </div>
+                        <span class="meter-status {% if readiness.analysed %}live{% endif %}">{% if readiness.analysed %}Live{% else %}Awaiting data{% endif %}</span>
+                    </div>
+                    <div class="meter-row">
+                        <span class="meter-num">B</span>
+                        <div class="meter-body">
+                            <h4>Payment history</h4>
+                            <p>{{ readiness.payments }} payment{{ readiness.payments|pluralize }} on file{% if readiness.first_payment %}, the earliest on {{ readiness.first_payment|date:"M j, Y" }}{% endif %}.
+                               {{ readiness.months_with_payments }} of the last {{ readiness.history_months }} months had payments. The trend forecast needs at least 4.</p>
+                        </div>
+                        <span class="meter-status {% if forecast_accuracy.usable %}live{% endif %}">{% if forecast_accuracy.usable %}Live{% else %}Building{% endif %}</span>
+                    </div>
+                    <div class="meter-row">
+                        <span class="meter-num">C</span>
+                        <div class="meter-body">
+                            <h4>Plot inspections</h4>
+                            <p>{{ readiness.inspected_plots }} plot{{ readiness.inspected_plots|pluralize }} inspected, {{ readiness.inspection_pct }}% of those scored. Plots without a recent inspection get a small "unknown" penalty.</p>
+                        </div>
+                        <span class="meter-status {% if readiness.inspected_plots %}live{% endif %}">{% if readiness.inspected_plots %}Live{% else %}Awaiting data{% endif %}</span>
+                    </div>
+                    <div class="meter-row">
+                        <span class="meter-num">D</span>
+                        <div class="meter-body">
+                            <h4>Lease outcomes</h4>
+                            <p>{{ readiness.outcomes }} outcome{{ readiness.outcomes|pluralize }} logged (renewed, lapsed, removed, transferred). These are what the score will be tested against and tuned with over time.</p>
+                        </div>
+                        <span class="meter-status {% if readiness.outcomes %}live{% endif %}">{% if readiness.outcomes %}Live{% else %}Awaiting data{% endif %}</span>
+                    </div>
+                </div>
+            </div>
+
+            {% endif %}
+
+
+            <!-- ============================================================
+                 2. RECORD ANALYTICS
+                 ============================================================ -->
+            <div class="section-divider" id="record-analytics">
+                <div class="section-divider-text">
+                    <span class="page-eyebrow">RECORD ANALYTICS</span>
+                    <h2 class="section-divider-title">What the records office is doing <em>today.</em></h2>
+                    <p class="section-divider-desc">
+                        Live readings from the cemetery's records system: staff activity, how the graves are
+                        spread across clusters, how many records are verified, and what has been collected.
+                    </p>
+                </div>
+                <div class="range-switcher">
+                    <a href="?range=30#record-analytics"  class="range-btn {% if range_days == 30 %}active{% endif %}">30 DAYS</a>
+                    <a href="?range=90#record-analytics"  class="range-btn {% if range_days == 90 %}active{% endif %}">90 DAYS</a>
+                    <a href="?range=365#record-analytics" class="range-btn {% if range_days == 365 %}active{% endif %}">1 YEAR</a>
+                </div>
+            </div>
+
+            <!-- Live counters row -->
+            <div class="counter-row">
+                <div class="counter">
+                    <div class="counter-label">Administrator Accounts</div>
+                    <div class="counter-value" data-count="{{ live_admin_count }}">{{ live_admin_count }}</div>
+                    <div class="counter-foot">AdminCredential records</div>
+                </div>
+                <div class="counter">
+                    <div class="counter-label">Active Sessions</div>
+                    <div class="counter-value" data-count="{{ live_session_count }}">{{ live_session_count }}</div>
+                    <div class="counter-foot">sign-ins in last 15 min</div>
+                </div>
+                <div class="counter">
+                    <div class="counter-label">Log Entries</div>
+                    <div class="counter-value" data-count="{{ live_page_views }}">{{ live_page_views }}</div>
+                    <div class="counter-foot">all-time admin log events</div>
+                </div>
+                <div class="counter">
+                    <div class="counter-label">Uptime</div>
+                    <div class="counter-value" id="uptimeValue">—</div>
+                    <div class="counter-foot">since page load</div>
+                </div>
+            </div>
+
+            <div class="download-row">
+                <button type="button" id="downloadRecordsBtn" class="btn-download btn-download-sm">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"
+                              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Export records data
+                </button>
+            </div>
+
+            <!-- Main chart: activity over time -->
+            <div class="panel chart-panel">
+                <header class="panel-head">
+                    <div>
+                        <span class="panel-eyebrow">ACTIVITY · LAST {{ range_days }} DAYS</span>
+                        <h2 class="panel-title">Daily records-office events</h2>
+                    </div>
+                    <div class="panel-legend">
+                        <span class="legend-item">
+                            <span class="legend-mark" style="background: var(--accent-red);"></span>
+                            Log entries
+                        </span>
+                    </div>
+                </header>
+
+                <div class="chart-frame">
+                    <svg class="line-chart" viewBox="0 0 800 320" preserveAspectRatio="none" aria-hidden="true">
+                        <g class="chart-grid">
+                            {% for y in traffic_y_labels %}
+                            <line x1="60" y1="{{ y.y|floatformat:0 }}" x2="780" y2="{{ y.y|floatformat:0 }}" />
+                            {% endfor %}
+                        </g>
+
+                        <g class="chart-y-labels">
+                            {% for y in traffic_y_labels %}
+                            <text x="48" y="{{ y.y|floatformat:0|add:'4' }}" text-anchor="end">{{ y.label }}</text>
+                            {% endfor %}
+                        </g>
+
+                        {% if has_traffic %}
+                        <polyline class="chart-line chart-line-sessions"
+                                  points="{{ traffic_points }}"
+                                  fill="none" />
+                        {% else %}
+                        <path class="chart-line chart-line-sessions" d="M60,280 L840,280" fill="none" />
+                        {% endif %}
+
+                        <g class="chart-x-labels">
+                            {% for lbl in traffic_x_labels %}
+                            <text x="{{ lbl.x|floatformat:0 }}" y="308" text-anchor="middle">{{ lbl.label }}</text>
+                            {% endfor %}
+                        </g>
+                    </svg>
+
+                    {% if not has_traffic %}
+                    <div class="chart-empty">
+                        <span class="chart-empty-mark">§</span>
+                        <p>
+                            No activity in this period.
+                            Once administrators sign in or records are edited,
+                            daily activity will appear here.
+                        </p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="two-col">
+
+                <!-- Bar chart: graves per cluster -->
+                <div class="panel chart-panel">
+                    <header class="panel-head">
+                        <div>
+                            <span class="panel-eyebrow">RECORDS DISTRIBUTION</span>
+                            <h2 class="panel-title">Graves per cluster</h2>
+                        </div>
+                    </header>
+
+                    <div class="chart-frame chart-frame-sm">
+                        <svg class="bar-chart" viewBox="0 0 400 220" preserveAspectRatio="none" aria-hidden="true">
+                            <g class="chart-grid">
+                                <line x1="40" y1="30"  x2="390" y2="30"  />
+                                <line x1="40" y1="70"  x2="390" y2="70"  />
+                                <line x1="40" y1="110" x2="390" y2="110" />
+                                <line x1="40" y1="150" x2="390" y2="150" />
+                                <line x1="40" y1="190" x2="390" y2="190" />
+                            </g>
+
+                            <g class="chart-y-labels">
+                                <text x="32" y="34"  text-anchor="end">{{ cluster_max }}</text>
+                                <text x="32" y="74"  text-anchor="end"></text>
+                                <text x="32" y="114" text-anchor="end"></text>
+                                <text x="32" y="154" text-anchor="end"></text>
+                                <text x="32" y="194" text-anchor="end">0</text>
+                            </g>
+
+                            {% if has_clusters %}
+                            <g class="bar-tick-group">
+                                {% for bar in cluster_bars %}
+                                <rect class="bar-tick"
+                                      x="{{ bar.x|floatformat:1 }}"
+                                      y="{{ bar.y|floatformat:1 }}"
+                                      width="{{ bar.width }}"
+                                      height="{{ bar.height|floatformat:1 }}" />
+                                {% endfor %}
+                            </g>
+
+                            <g class="chart-x-labels">
+                                {% for bar in cluster_bars %}
+                                <text x="{{ bar.x|floatformat:1|add:'11' }}" y="212" text-anchor="middle">{{ bar.label }}</text>
+                                {% endfor %}
+                            </g>
+                            {% else %}
+                            <g class="bar-tick-group">
+                                <rect class="bar-tick" x="55"  y="188" width="22" height="2" />
+                                <rect class="bar-tick" x="105" y="188" width="22" height="2" />
+                                <rect class="bar-tick" x="155" y="188" width="22" height="2" />
+                                <rect class="bar-tick" x="205" y="188" width="22" height="2" />
+                                <rect class="bar-tick" x="255" y="188" width="22" height="2" />
+                                <rect class="bar-tick" x="305" y="188" width="22" height="2" />
+                                <rect class="bar-tick" x="355" y="188" width="22" height="2" />
+                            </g>
+                            {% endif %}
+                        </svg>
+
+                        {% if not has_clusters %}
+                        <div class="chart-empty chart-empty-sm">
+                            <span class="chart-empty-mark">§</span>
+                            <p>No graves recorded yet.</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Donut chart: record status -->
+                <div class="panel chart-panel">
+                    <header class="panel-head">
+                        <div>
+                            <span class="panel-eyebrow">RECORD STATUS</span>
+                            <h2 class="panel-title">Verified vs pending</h2>
+                        </div>
+                    </header>
+
+                    <div class="chart-frame chart-frame-sm">
+                        <svg class="donut-chart" viewBox="0 0 220 220" aria-hidden="true">
+                            <circle cx="110" cy="110" r="80" class="donut-track" />
+
+                            {% if has_donut %}
+                            <circle cx="110" cy="110" r="80"
+                                    class="donut-fill"
+                                    stroke-dasharray="{{ donut_verified_dash }}"
+                                    stroke-dashoffset="0" />
+                            <circle cx="110" cy="110" r="80"
+                                    class="donut-pending"
+                                    stroke-dasharray="{{ donut_pending_dash }}"
+                                    stroke-dashoffset="{{ donut_pending_offset|floatformat:2 }}" />
+                            {% else %}
+                            <circle cx="110" cy="110" r="80"
+                                    class="donut-fill"
+                                    stroke-dasharray="0 502.4"
+                                    stroke-dashoffset="0" />
+                            {% endif %}
+
+                            <text x="110" y="105" class="donut-value" text-anchor="middle">{{ donut_total }}</text>
+                            <text x="110" y="128" class="donut-label" text-anchor="middle">RECORDS</text>
+                        </svg>
+
+                        <div class="donut-legend">
+                            <div class="donut-legend-item">
+                                <span class="donut-legend-mark" style="background: var(--accent-red);"></span>
+                                <div>
+                                    <strong>Verified</strong>
+                                    <span>{{ verified_count }} record{{ verified_count|pluralize }}</span>
+                                </div>
+                            </div>
+                            <div class="donut-legend-item">
+                                <span class="donut-legend-mark" style="background: var(--gold);"></span>
+                                <div>
+                                    <strong>Pending</strong>
+                                    <span>{{ pending_count }} record{{ pending_count|pluralize }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="panel chart-panel">
+                <header class="panel-head">
+                    <div>
+                        <span class="panel-eyebrow">PAYMENTS · LAST 12 MONTHS</span>
+                        <h2 class="panel-title">Monthly collections</h2>
+                    </div>
+                </header>
+
+                <div class="chart-frame">
+                    <svg class="area-chart" viewBox="0 0 800 240" preserveAspectRatio="none" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="var(--accent-red)" stop-opacity="0.35"/>
+                                <stop offset="100%" stop-color="var(--accent-red)" stop-opacity="0.02"/>
+                            </linearGradient>
+                        </defs>
+
+                        <g class="chart-grid">
+                            {% for y in payment_y_labels %}
+                            <line x1="60" y1="{{ y.y|floatformat:0 }}" x2="780" y2="{{ y.y|floatformat:0 }}" />
+                            {% endfor %}
+                        </g>
+
+                        <g class="chart-y-labels">
+                            {% for y in payment_y_labels %}
+                            <text x="48" y="{{ y.y|floatformat:0|add:'4' }}" text-anchor="end">{{ y.label }}</text>
+                            {% endfor %}
+                        </g>
+
+                        {% if has_payments %}
+                        <path class="area-baseline"
+                              d="{{ payment_paths.area }}"
+                              fill="url(#areaGradient)" />
+                        <path class="area-line"
+                              d="{{ payment_paths.line }}"
+                              fill="none" />
+                        {% else %}
+                        <path class="area-baseline" d="M60,220 L780,220" />
+                        {% endif %}
+
+                        <g class="chart-x-labels">
+                            {% for lbl in payment_x_labels %}
+                            <text x="{{ lbl.x|floatformat:0 }}" y="236" text-anchor="middle">{{ lbl.label }}</text>
+                            {% endfor %}
+                        </g>
+                    </svg>
+
+                    {% if not has_payments %}
+                    <div class="chart-empty">
+                        <span class="chart-empty-mark">§</span>
+                        <p>
+                            No payments recorded in the last 12 months.
+                            Once transactions are logged, monthly collections will appear here.
+                        </p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+
+            <!-- Reading list -->
+            <div class="panel">
+                <header class="panel-head">
+                    <div>
+                        <span class="panel-eyebrow">WHAT THIS PAGE MEASURES</span>
+                        <h2 class="panel-title">The dials, explained</h2>
+                    </div>
+                </header>
+
+                <div class="meter-list">
+                    <div class="meter-row">
+                        <span class="meter-num">01</span>
+                        <div class="meter-body">
+                            <h4>Predictive payment analytics</h4>
+                            <p>Expected renewal income from lease end dates, a back-tested trend forecast of collections, and a rule-based renewal-risk score for each lease.</p>
+                        </div>
+                        <span class="meter-status {% if pred_has_records %}live{% endif %}">
+                            {% if pred_has_records %}Live{% else %}Awaiting data{% endif %}
+                        </span>
+                    </div>
+                    <div class="meter-row">
+                        <span class="meter-num">02</span>
+                        <div class="meter-body">
+                            <h4>Records-office activity</h4>
+                            <p>Daily AdminLog entries: sign-ins, record edits, payments. A proxy for office traffic, since no page-view tracking is installed.</p>
+                        </div>
+                        <span class="meter-status {% if has_traffic %}live{% endif %}">
+                            {% if has_traffic %}Live{% else %}Awaiting data{% endif %}
+                        </span>
+                    </div>
+                    <div class="meter-row">
+                        <span class="meter-num">03</span>
+                        <div class="meter-body">
+                            <h4>Records distribution</h4>
+                            <p>How many graves are recorded per cluster. Tells us where the archive is dense and where it isn't.</p>
+                        </div>
+                        <span class="meter-status {% if has_clusters %}live{% endif %}">
+                            {% if has_clusters %}Live{% else %}Awaiting data{% endif %}
+                        </span>
+                    </div>
+                    <div class="meter-row">
+                        <span class="meter-num">04</span>
+                        <div class="meter-body">
+                            <h4>Record status</h4>
+                            <p>Verified vs pending records. A healthy ledger has very few pending entries and no unverified ones.</p>
+                        </div>
+                        <span class="meter-status {% if has_donut %}live{% endif %}">
+                            {% if has_donut %}Live{% else %}Awaiting data{% endif %}
+                        </span>
+                    </div>
+                    <div class="meter-row">
+                        <span class="meter-num">05</span>
+                        <div class="meter-body">
+                            <h4>Monthly collections</h4>
+                            <p>Payments logged against plots, by month. Not for profit — for the accounting of the office.</p>
+                        </div>
+                        <span class="meter-status {% if has_payments %}live{% endif %}">
+                            {% if has_payments %}Live{% else %}Awaiting data{% endif %}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page footer note -->
+            <div class="page-foot">
+                <div class="foot-line"></div>
+                <p class="foot-note">
+                    Every gauge on this page is real. Empty dials mean empty data —
+                    not missing data. When records are entered, these charts will
+                    fill themselves, from the same ledger, without rework.
+                </p>
+            </div>
+
+        </main>
+
+    </div>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+</div>
+
+
+<!-- ============ Lease risk details modal ============ -->
+<div class="rk-overlay" id="rkModal" aria-hidden="true">
+    <div class="rk-card" role="dialog" aria-modal="true" aria-labelledby="rkTitle">
+        <header class="rk-head">
+            <div>
+                <span class="rk-eyebrow" id="rkEyebrow">LEASE RENEWAL RISK</span>
+                <h2 class="rk-title" id="rkTitle"></h2>
+            </div>
+            <button type="button" class="rk-close" id="rkClose" aria-label="Close">×</button>
+        </header>
+
+        <div class="rk-body" id="rkBody"></div>
+
+        <div class="rk-actions">
+            <a class="rk-link" id="rkOpenRecord" href="#">Open full record</a>
+            <button type="button" class="rk-btn" id="rkDone">Close</button>
+        </div>
+    </div>
+</div>
+
+{{ risk_detail|json_script:"riskDetailData" }}
+{{ export_data|json_script:"analyticsExportData" }}
+
+<script src="{% static 'js/admin-analytics.js' %}"></script>
+<script src="{% static 'js/admin-analytics-predictive.js' %}"></script>
+<script src="{% static 'js/admin-analytics-export.js' %}"></script>
+</body>
+</html>
